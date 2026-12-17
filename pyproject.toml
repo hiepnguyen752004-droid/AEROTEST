@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aerotest-workstation"
+version = "0.1.0"
+description = "Synthetic telemetry and offline engineering analysis workstation"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "PySide6-Essentials==6.12.1",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pyqtgraph==0.14.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+aerotest = "aerotest.app:main"
+
+[tool.setuptools.packages.find]
+where = ["frontend"]
+include = ["aerotest*"]
+
+[tool.pytest.ini_options]
+testpaths = ["frontend/tests"]
+addopts = "-ra"

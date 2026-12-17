@@ -1,0 +1,30 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-msvc",
+      "displayName": "Visual Studio 2022 x64 (existing MSVC)",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "toolset": "v143,host=x64",
+      "binaryDir": "${sourceDir}/build/windows-msvc",
+      "cacheVariables": { "BUILD_TESTING": "ON" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug" },
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug",
+      "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error", "timeout": 30 }
+    },
+    {
+      "name": "windows-msvc-release", "configurePreset": "windows-msvc", "configuration": "Release",
+      "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error", "timeout": 30 }
+    }
+  ]
+}

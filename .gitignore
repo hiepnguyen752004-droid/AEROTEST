@@ -1,0 +1,46 @@
+# Local build products and downloaded C++ sources
+/build/
+/out/
+/CMakeUserPresets.json
+CMakeFiles/
+CMakeCache.txt
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+
+# Python environments, packaging, and caches
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/.pytest_cache/
+/.mypy_cache/
+/.ruff_cache/
+/.coverage
+/htmlcov/
+/dist/
+
+# Local telemetry sessions, logs, and generated exports
+/data/local/
+/reports/generated/
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+
+# Personal editor and OS state; shared tasks/settings stay tracked
+/.vs/
+/.vscode/*.local.json
+Thumbs.db
+Desktop.ini
+.DS_Store
