@@ -8,6 +8,31 @@ Phase 2 work is on `feature/phase-2`, uncommitted for review; no merge performed
 Phase 2 - Synthetic acquisition foundation (complete).
 Phase 3 local communication and first dashboard remains the next authorized task.
 
+## Build task correction (2026-12-21)
+
+- Follow-up for `measurement_math.hpp:2`: Eigen/Core exists in the configured
+  dependency tree and the Problems API reports no current header diagnostic.
+  A regenerated default active-file task was present again without Eigen include
+  paths. Removed it and restored the CMake Debug build as default. Left the header
+  and pre-existing source edits unchanged. Debug compilation (including
+  `measurement_math.cpp`) and all 34 CTest cases passed; header/tasks diagnostics
+  are empty. The task API still returned `No invocation context`; the underlying
+  build needed approved access to Windows SDK metadata. The original diagnostic
+  text and interactive task UI remain unverified. Use the project build task
+  (Ctrl+Shift+B) for this multi-file CMake project.
+
+- Investigated the reported line-1 problem in `measurement_math.cpp`. The Problems
+  API reported no current diagnostic; the exact original message was unavailable.
+- Found a generated default active-file `cl.exe` task without project include paths,
+  Eigen dependency configuration or C++20 flags. Removed that task and restored the
+  existing CMake Debug build as the default. Restored the standard project header
+  include in `measurement_math.cpp`; CMake already supplies its include directory.
+- Verified Debug compilation/linking and all 34 CTest cases, including both
+  MeasurementMath tests. Problems API reports no errors in the source or tasks JSON.
+- VS Code task API returned `No invocation context`; ran its underlying build command
+  directly. Build required approved execution outside the sandbox to read Windows SDK
+  metadata. Interactive task UI behavior and the original diagnostic are unverified.
+
 ## Phase 2 implementation (2026-12-21)
 
 Reviewed AGENTS, full requirements, progress, architecture, roadmap, existing sources,
