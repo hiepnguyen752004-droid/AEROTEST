@@ -3,7 +3,15 @@
 #include <Eigen/Core>
 #include <ostream>
 
+#if defined(_MSVC_LANG)
+static_assert(_MSVC_LANG >= 202002L, "AeroTest requires C++20");
+#else
 static_assert(__cplusplus >= 202002L, "AeroTest requires C++20");
+#endif
+
+#ifndef AEROTEST_VERSION
+#define AEROTEST_VERSION "unknown"
+#endif
 
 namespace aerotest {
 
