@@ -1,50 +1,84 @@
 {
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "AeroTest: Configure C++ (MSVC x64)",
-      "type": "process",
-      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
-      "args": ["--preset", "windows-msvc"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "AeroTest: Build C++ (MSVC Debug)",
-      "type": "process",
-      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
-      "args": ["--build", "--preset", "windows-msvc-debug", "--parallel"],
-      "dependsOn": "AeroTest: Configure C++ (MSVC x64)",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": { "kind": "build", "isDefault": true },
-      "problemMatcher": ["$msCompile"]
-    },
-    {
-      "label": "AeroTest: Test C++ (MSVC Debug)",
-      "type": "process",
-      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
-      "args": ["--preset", "windows-msvc-debug"],
-      "dependsOn": "AeroTest: Build C++ (MSVC Debug)",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "test",
-      "problemMatcher": ["$msCompile"]
-    },
-    {
-      "label": "AeroTest: Run Python GUI",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": ["-m", "aerotest"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "problemMatcher": []
-    },
-    {
-      "label": "AeroTest: Test Python",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": ["-m", "pytest"],
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "test",
-      "problemMatcher": []
-    }
-  ]
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "AeroTest: Configure C++ (MSVC x64)",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+            "args": [
+                "--preset",
+                "windows-msvc"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "AeroTest: Build C++ (MSVC Debug)",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+            "args": [
+                "--build",
+                "--preset",
+                "windows-msvc-debug",
+                "--parallel"
+            ],
+            "dependsOn": "AeroTest: Configure C++ (MSVC x64)",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$msCompile"
+            ]
+        },
+        {
+            "label": "AeroTest: Test C++ (MSVC Debug)",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
+            "args": [
+                "--preset",
+                "windows-msvc-debug"
+            ],
+            "dependsOn": "AeroTest: Build C++ (MSVC Debug)",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "test",
+            "problemMatcher": [
+                "$msCompile"
+            ]
+        },
+        {
+            "label": "AeroTest: Run Python GUI",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m",
+                "aerotest"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "AeroTest: Test Python",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m",
+                "pytest"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "test",
+            "problemMatcher": []
+        }
+    ]
 }

@@ -1,4 +1,4 @@
-#include "aerotest/measurement_math.hpp"
+#include "../include/aerotest/measurement_math.hpp"
 #include <Eigen/Geometry>
 #include <cmath>
 #include <stdexcept>
