@@ -2,6 +2,8 @@
 
 Phase 1 verifies toolchain configuration, dependency availability, argument handling,
 and process/GUI startup. It does not verify planned flight-test functionality.
+Phase 2 adds executable synthetic sensor, configuration, math and acquisition tests;
+its architecture/formulas are in [SENSOR_SIMULATION.md](SENSOR_SIMULATION.md).
 Observed run results belong in [PROGRESS.md](../PROGRESS.md).
 
 ## Commands
@@ -48,7 +50,67 @@ boundaries rather than mocking away the integration being verified.
 | INIT-05 | Packaging and CLI | test_installed_package_version, test_application_version, test_application_rejects_unknown_arguments; compileall | Version agrees, invalid CLI rejected, syntax compiles |
 | INIT-06 | Documentation and staged development (§18-19) | Review architecture/roadmap/dependencies/README/progress and Git diff | Commands and limitations documented; no Phase 2 implementation |
 
-## Later requirements coverage (not executed)
+## Phase 2 requirement mapping
+
+All following requirements are implemented and exercised by GoogleTest/CTest.
+The Phase 1 checks above remain in the regression suite.
+
+| Internal ID | Requirement / specification source | Test reference | Acceptance criterion |
+| --- | --- | --- | --- |
+| SYN-01 | Typed nine-kind channels and units (§7, §17) | Sensors.AllKindsHaveCorrectTypeUnitsIdentityAndTimestamp; Sensors.GpsFalseIsValidAndDistinctFromMissing | Correct ID/unit/type/time; false status differs from absent data |
+| SYN-02 | Configurable deterministic signals (§7, §9) | Sensors.LinearSignalUsesSimulationSeconds; Sensors.VectorSignalAppliesMatrixBeforeNoise | Scalar at 1.5 s is 106; mapped vector at 2 s is (-2,5,2) |
+| SYN-03 | Seeds and noise (§17) | Sensors.FixedSeedsReproduceNoiseAndFaultsExactly; DifferentSeedsProduceDifferentNoise; GaussianNoiseHasExpectedMeanAndVariance | Equal configurations reproduce exactly; different seeds differ; 20,000 noise samples meet fixed statistical tolerances |
+| SYN-04 | Missing/invalid injection (§7) | Sensors.MissingAndInvalidHaveNoPayloadAndRetainFaultProvenance; ArithmeticOverflowIsObservedInvalidityWithoutInjectedFault; Simulation.FaultsStillOccupyScheduledSlots | Forced/probability-1 faults produce null payloads and distinct provenance; overflow is observed invalidity; scheduled sequence/time retained |
+| SYN-05 | Validate sensor input (§17) | Sensors.RejectsInvalidConfigurations; RejectsNegativeRepeatedAndBackwardTimestamps | Bad rates/units/IDs/noise/probabilities/GPS/vector parameters and timestamp regressions throw |
+| SYN-06 | Generic profile loading (§3) | Profiles.* | Valid independent profiles load; all nine channels load; malformed/oversized/deep JSON, bad types/versions/seeds/matrices/units, unknown fields and duplicate IDs fail |
+| SYN-07 | Integer simulation clock/sequence (§9) | Simulation.MixedIntervalsTieOrderSequenceAndHalfOpenDuration; ValidatesRunBoundsAndAvoidsIntervalOverflow | Exact mixed-rate golden timeline, tie order and sequences; exclusive end; run bounds and INT64_MAX interval safe |
+| SYN-08 | Bounded buffer and explicit overflow (§9) | MeasurementQueue.BoundedRejectNewestStatisticsAndDrainAfterClose | Newest rejected at capacity, original retained, exact counts and bounded high-watermark; close/drain idempotent |
+| SYN-09 | Worker lifecycle and synchronization (§9) | MeasurementQueue.CloseReleasesWaitingConsumerAndProducer; Acquisition.* | Closure releases waiters, concurrent output equals synchronous reference, 100 stop/join cycles and consumer-free destructor complete |
+| SYN-10 | Basic Eigen math (§8) | MeasurementMath.* | Norm=13, dot=12, X cross Y=Z, known matrix product; reject nonfinite/overflow |
+| SYN-11 | Runnable independent backend (§16) | SimulationCli.*; backend_cli_simulation | 250 ms example gives 25 accepted/consumed slots without loss; capacities 1 and 256 yield identical JSON; bad options/files/output handled |
+
+Test binaries accept normal GoogleTest filters. CTest presets enforce a 30-second
+timeout per test. Concurrency checks are functional tests, not formal race freedom
+or ThreadSanitizer evidence. MSVC build/test results and counts are in progress.
+
+## VS Code diagnostics investigation (2026-12-21)
+
+The Problems API returned **No errors found** before editing and on initial post-build
+checks; the five reported editor entries were not exposed in this session.
+No individual messages, codes or ranges were available, so their exact five causes
+cannot be responsibly attributed or declared fixed.
+
+Repository history provides relevant evidence: commit `c8bffdf` (already present on
+`feature/phase-2` before this work) sets `C_Cpp.default.cppStandard` to `c++20` and
+uses `_MSVC_LANG` for the MSVC language assertion, retaining `__cplusplus` elsewhere.
+These address two real configuration pitfalls: IntelliSense interpreting C++20
+constructs such as `std::span` in an older language mode, and MSVC's historical
+`__cplusplus` value without `/Zc:__cplusplus`. The commit also provides a fallback
+version macro for editor parsing; CMake supplies the actual compiled version.
+Those are evidence-based explanations of the prior fix, not a reconstruction of
+the five unavailable messages.
+
+A subsequent refresh exposed two new errors at the JSON include in
+`backend/src/simulation_cli.cpp`: generic include failure and cannot open
+`nlohmann/json.hpp`. Both are editor configuration errors: Debug/Release compiled
+the same include successfully through the CMake target dependency, while the
+installed C/C++ extension had no corresponding dependency include paths (CMake
+Tools is not installed). Shared `.vscode/settings.json` now specifies the verified
+MSVC x64 compiler, C++20, backend/Eigen/JSON/GoogleTest paths for the existing preset,
+and the CMake-supplied fixture macro for editor parsing. Configure before editor
+parsing on a fresh checkout; update these paths if the preset, dependency source
+override or installed MSVC toolset changes. Compiler configuration remains in CMake.
+After applying the settings, the final Problems API check again reported **No errors
+found**. The new include errors are resolved; the original five remain unattributed.
+
+Actual Debug/Release compiler outcomes are recorded in progress. Environment-only
+failures encountered here were sandbox denial of installed SDK/Python paths and
+the task API's `No invocation context`; they were resolved by approved direct
+execution. They are not demonstrated causes of the five reported Problems entries.
+If entries persist in the user's UI, their diagnostic text/source/location is still
+needed for per-entry attribution.
+
+## Later requirements coverage (not executed as full features)
 
 | Specification | Planned evidence |
 | --- | --- |

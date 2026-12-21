@@ -6,7 +6,7 @@
 
 namespace aerotest {
 
-// Startup only. Acquisition, networking, and engineering math belong to later phases.
+// CLI dispatch and startup. Simulation lifecycle lives in its own module.
 int run_application(std::span<const std::string_view> arguments,
                     std::ostream& output, std::ostream& errors);
 

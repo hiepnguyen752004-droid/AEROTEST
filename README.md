@@ -4,10 +4,11 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phase 1 project initialization. The backend prints startup/version
-information and exits. The Python application opens a minimal, resizable dark
-initialization window. There is no sensor simulation, dashboard, communication,
-database, replay, or report generation yet. See [PROGRESS.md](PROGRESS.md) for actual
+Current scope: Phases 1 and 2. The C++ backend supports configurable, seeded synthetic
+sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
+basic Eigen vector/matrix operations. The Python application retains its independent
+initialization window. Dashboard, communication, database, replay and report generation
+remain planned. See [PROGRESS.md](PROGRESS.md) for actual
 verification results and remaining work. No screenshots have been captured yet.
 
 ## Design and documentation
@@ -16,13 +17,14 @@ verification results and remaining work. No screenshots have been captured yet.
 - [Development roadmap and phase acceptance criteria](docs/ROADMAP.md)
 - [Dependency versions, compatibility, and management](docs/DEPENDENCIES.md)
 - [Testing procedure and initial requirements traceability](docs/TESTING.md)
+- [Sensor architecture, file purposes, profile contract, formulas and limitations](docs/SENSOR_SIMULATION.md)
 
 The architecture uses a C++ acquisition/processing backend, localhost JSON messages,
 an asynchronous PySide6 frontend, a Python SQLite recording worker, and independent
 NumPy/Pandas offline analysis. Eigen provides backend linear algebra; GoogleTest and
 Pytest provide tests. Mathematical formulas, SI units, timestamp conventions, and
-planned schema boundaries are documented in the architecture, not implemented as
-engineering functionality in Phase 1.
+planned schema boundaries are documented in the architecture. Phase 2 implements
+only the synthetic acquisition foundation and basic mathematics.
 
 ## Existing Windows prerequisites
 
@@ -72,11 +74,12 @@ $cmake = 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\Co
 & $cmake --build --preset windows-msvc-debug --parallel
 & .\build\windows-msvc\backend\Debug\aerotest_backend.exe
 & .\build\windows-msvc\backend\Debug\aerotest_backend.exe --version
+& .\build\windows-msvc\backend\Debug\aerotest_backend.exe --simulate config/profiles/generic_demo.json --duration-ms 1000 --queue-capacity 16
 ```
 
 For a Release build, use `--preset windows-msvc-release` in the build command and
-run the `backend\Release` executable. Release configuration is provided but has not
-been compiled or tested in Phase 1. In VS Code, the **AeroTest: Build C++ (MSVC Debug)**
+run the `backend\Release` executable. See progress for verified configurations.
+In VS Code, the **AeroTest: Build C++ (MSVC Debug)**
 task depends on configuration. Task UI execution is unverified because the task API
 was unavailable in this session; the underlying commands were executed directly.
 
@@ -87,13 +90,19 @@ To run the C++ checks after building:
 ```
 
 CMake first looks for installed Eigen 3.4+, otherwise downloads hash-verified Eigen
-3.4.0 headers and GoogleTest 1.17.0 test sources into the ignored build tree. This is
+3.4.0 headers, GoogleTest 1.17.0 test sources and nlohmann/json 3.12.0 into the ignored build tree. This is
 not a global installation. Internet is needed on the first uncached configure.
 For offline setup, pre-copy the exact `eigen-3.4.0.tar.gz` and
-`googletest-1.17.0.tar.gz` archives into `build/downloads`, or set
+`googletest-1.17.0.tar.gz` and `json-3.12.0.tar.xz` archives into `build/downloads`, or set
 `-DAEROTEST_DEPENDENCY_CACHE_DIR=...` during configure; hashes are checked either way.
 Existing populated build directories need no network for ordinary rebuilds. See
 [dependency configuration](cmake/Dependencies.cmake) for URLs and hashes.
+
+Shared VS Code C/C++ settings target the verified MSVC x64 toolset and this preset's
+backend/Eigen/JSON/GoogleTest include paths. Run configure before relying on editor
+diagnostics on a fresh checkout. Update editor paths when changing the installed
+toolset, build directory or dependency source overrides; CMake remains the authority
+for compilation. Diagnostic investigation details are in [TESTING.md](docs/TESTING.md).
 
 ## Python application startup
 
@@ -110,8 +119,15 @@ creates the window, processes Qt events, and exits automatically:
 ```
 
 The installed console entry point `.\.venv\Scripts\aerotest.exe` is also available.
-The backend and frontend are independent initialization processes in Phase 1;
+The backend and frontend remain independent processes in Phase 2;
 starting one does not establish a connection to the other.
+
+The sensor CLI emits one local JSON diagnostic record per scheduled measurement
+to stdout and acquisition counts to stderr, then exits. Values are explicitly
+synthetic. Time starts at zero in integer simulation nanoseconds; runs execute as
+fast as possible. Missing/invalid slots have null values and explicit quality/fault
+status. Engine speed is rad/s; fuel is a fraction. Profile editing, seeds, intervals,
+noise and faults are documented in [SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION.md).
 
 ## Verification
 
@@ -129,9 +145,12 @@ and requirement IDs are in [TESTING.md](docs/TESTING.md).
 
 ## Limitations
 
-Only initialization is implemented. All operational features in the full specification
-remain planned. No mathematical processing, IPC, SQLite schema, sensors, recording,
-or production navigation pages are implemented or verified. The startup checks do
-not certify instrument accuracy, performance, prolonged execution, or aircraft use.
+Synthetic signals are independent constant/linear demonstrations with Gaussian noise
+and missing/invalid faults; no aircraft dynamics or operational control is included.
+IPC, SQLite, scenarios, advanced faults, calibration/analysis, recording and functional
+dashboard pages remain later phases. Concurrency tests do not constitute race-detector
+coverage or long-duration performance certification. Exact random transcendental
+results across toolchains are not guaranteed. Session duration/sample and queue
+limits are documented in the sensor guide. No aircraft-use accuracy is claimed.
 Dependencies are pinned to the verified Windows/Python target; updates require
 fresh resolution and testing. Qt licensing needs review before redistribution.

@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; only Phase 1 initialization is authorized for implementation.
+Status: full-system design; Phases 1 and 2 are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -34,8 +34,10 @@ flowchart LR
   Analysis --> UI
 ```
 
-The diagram describes planned components. Phase 1 runs two independent entry points;
-it does not open a socket, generate measurements, or create a database.
+The diagram describes the full target system. Phase 2 implements JSON profile
+loading, synthetic sensors, bounded acquisition and basic Eigen operations, described
+in [sensor simulation](SENSOR_SIMULATION.md). Backend and Python entry points remain
+independent; neither opens a telemetry socket or creates a database yet.
 
 | Module | Owner and responsibilities | Interface and constraints |
 | --- | --- | --- |
@@ -118,7 +120,8 @@ explicit conversions at system boundaries. Sensor channel metadata includes unit
 and coordinate frame. Calibration input and output units are documented together.
 Educational frame transformations are not navigation or flight-control algorithms.
 
-The following formulas are design requirements, not implemented Phase 1 processing:
+Magnitude, dot/cross products and basic matrix mapping are implemented in Phase 2.
+The remaining formulas below are design requirements for later mathematical processing:
 
 - Magnitude: `||v|| = sqrt(v^T v)`; component units must agree. Dot product is `a^T b`;
   cross product assumes a documented right-handed three-dimensional frame.
@@ -132,9 +135,9 @@ The following formulas are design requirements, not implemented Phase 1 processi
 - Standard deviation uses the same `N-1` sample convention unless a report explicitly
   requests population statistics. Comparisons use absolute and relative tolerances.
 
-Golden reference vectors, matrices, calibration datasets, and reproducible sensor
-fixtures will test both Eigen and NumPy calculations. Phase 1 only checks dependency
-availability and initialization, not these engineering functions.
+Phase 2 tests known Eigen vector/matrix references and reproducible sensor fixtures.
+Calibration datasets and independent NumPy validation remain Phase 9 work. Phase 1
+checks only dependency availability and initialization.
 
 ## Repository structure
 
@@ -146,8 +149,9 @@ AeroTest/
   cmake/                    pinned C++ dependency configuration
   backend/
     include/aerotest/        public backend headers
-    src/                    startup library and executable
-    tests/                  GoogleTest initialization test
+    src/                    startup, sensors, profiles, acquisition, basic math and CLI
+    tests/                  GoogleTest initialization and synthetic acquisition tests
+  config/profiles/          versioned synthetic aircraft profile fixtures
   frontend/
     aerotest/               Python package, entry point, GUI application module
     tests/                  Pytest startup and dependency checks

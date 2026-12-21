@@ -11,6 +11,17 @@ function(aerotest_archive_url output filename remote_url)
     endif()
 endfunction()
 
+# Profile configuration needs a real JSON parser; reuse this in the IPC phase.
+aerotest_archive_url(json_url json-3.12.0.tar.xz
+    "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz")
+set(JSON_BuildTests OFF CACHE BOOL "Do not build upstream JSON tests" FORCE)
+set(JSON_Install OFF CACHE BOOL "Do not install project-local JSON" FORCE)
+FetchContent_Declare(nlohmann_json
+    URL "${json_url}"
+    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
+FetchContent_MakeAvailable(nlohmann_json)
+
 find_package(Eigen3 3.4 CONFIG QUIET)
 if(NOT TARGET Eigen3::Eigen)
     aerotest_archive_url(eigen_url eigen-3.4.0.tar.gz

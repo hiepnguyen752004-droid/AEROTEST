@@ -1,5 +1,16 @@
 {
   "C_Cpp.default.cppStandard": "c++20",
+  "C_Cpp.default.compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe",
+  "C_Cpp.default.intelliSenseMode": "windows-msvc-x64",
+  "C_Cpp.default.includePath": [
+    "${workspaceFolder}/backend/include",
+    "${workspaceFolder}/build/windows-msvc/_deps/eigen-src",
+    "${workspaceFolder}/build/windows-msvc/_deps/nlohmann_json-src/include",
+    "${workspaceFolder}/build/windows-msvc/_deps/googletest-src/googletest/include"
+  ],
+  "C_Cpp.default.defines": [
+    "AEROTEST_TEST_PROFILE=\"${workspaceFolder}/config/profiles/generic_demo.json\""
+  ],
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,

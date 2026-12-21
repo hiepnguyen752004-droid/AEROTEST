@@ -1,6 +1,6 @@
 # Development roadmap
 
-Only Phase 1 is in scope now. Phase numbers below establish the development order
+Phases 1 and 2 are implemented; Phase 3 is the next development task. Phase numbers below establish the development order
 for the complete [specification](../PROJECT_REQUIREMENTS.md); later phases require
 a subsequent implementation task. Finish, test, document, and update
 [progress](../PROGRESS.md) before moving to the next phase.

@@ -1,11 +1,116 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phase 1 completed and verified on Windows x64 on 2026-12-17.
-Only project initialization is implemented. Phase 2 has not started.
+Phases 1 and 2 are implemented and verified on Windows x64.
+Phase 2 work is on `feature/phase-2`, uncommitted for review; no merge performed.
 
 ## Current Phase
-Phase 1 - Project Initialization (complete)
+Phase 2 - Synthetic acquisition foundation (complete).
+Phase 3 local communication and first dashboard remains the next authorized task.
+
+## Phase 2 implementation (2026-12-21)
+
+Reviewed AGENTS, full requirements, progress, architecture, roadmap, existing sources,
+build/dependency configuration, editor tasks/settings and Git history before editing.
+Confirmed clean `feature/phase-2` at `c8bffdf`. The roadmap includes generic profile
+loading and bounded acquisition in addition to the user's sensor focus; this scope
+difference was identified before implementation. A development plan was stated before
+code changes. Existing Phase 1 startup code and all its tests were retained.
+
+Implemented:
+- Typed channel metadata and optional scalar/Eigen-vector/boolean payloads with
+  sensor ID, session-relative nanosecond time, canonical units, frame, sequence,
+  validity and separate injected-fault provenance.
+- A shared sensor interface and composed validated signal/noise/fault settings for
+  altitude, airspeed, engine angular speed, temperature, pressure, fuel fraction,
+  accelerometer, gyroscope and GPS fix status.
+- Per-sensor seeded MT19937 streams, explicit uniform/Box-Muller conversion,
+  configurable integer sampling intervals, constant/linear synthetic signals,
+  Gaussian noise, probabilistic or forced missing/invalid samples.
+- Validated version 1 generic JSON profile loading and a nine-channel example;
+  pinned SHA-256-verified nlohmann/json 3.12.0 via existing CMake archive-cache pattern.
+- Deterministic event scheduling, stable tie order, global sequence slots, exclusive
+  duration endpoint, run limits and overflow-safe interval arithmetic.
+- Bounded synchronized queue with blocking backpressure and explicit reject-newest
+  API/counters; RAII acquisition worker, close/wakeup/drain, stop/join and error propagation.
+- Finite-checked Eigen vector magnitude, dot/cross products and matrix mapping.
+- Independent offline `--simulate PROFILE` CLI, bounded options, explicitly synthetic
+  local JSON diagnostic output and acquisition statistics; no frontend changes.
+- Three new GoogleTest files, one executable simulation smoke test, per-file purpose
+  guide, sensor class diagram, formulas/assumptions, profile contract, run instructions
+  and SYN-01 through SYN-11 requirement-to-test mapping.
+
+Architectural decisions:
+- One configurable concrete sensor avoids nine duplicate class implementations;
+  `unique_ptr` owns interface instances; each acquisition worker owns mutable state.
+- Eigen is public on the core target because public contracts contain Eigen types;
+  JSON is private. Existing C++20/CMake/MSVC setup is reused.
+- Offline acquisition runs as fast as possible with lossless backpressure. Simulation
+  time and random streams do not depend on wall-clock scheduling or queue capacity.
+- Missing/invalid slots remain explicit records; numeric overflow produces observed
+  invalidity without claiming it was injected. No NaN payloads are emitted.
+- Engine RPM-named channels store rad/s; fuel stores a fraction and GPS a boolean.
+  Synthetic XYZ is a documented right-handed educational frame.
+
+Verification actually executed on 2026-12-21:
+
+| Check | Result |
+| --- | --- |
+| Configure `windows-msvc` | Passed with existing SDK/MSVC and cached hash-verified dependencies |
+| Debug compile/link | Passed, including all backend and GoogleTest targets; no compiler warnings reported |
+| Debug CTest | 34/34 passed (31 GoogleTests, 3 actual executable tests), including all 5 Phase 1 C++ checks |
+| Release compile/link and CTest | Passed; 34/34 tests passed, no compiler warnings reported |
+| Actual Debug CLI, 1000 simulated ms, capacity 16 | 84 records, accepted=84, consumed=84, rejected=0, high-watermark=16 |
+| Pytest | 9/9 existing Phase 1 tests passed on project venv CPython 3.14.2 |
+| Python syntax and dependency consistency | `compileall -q frontend` exit 0; `pip check`: no broken requirements |
+| Normal Windows GUI smoke | Exit 0; visible-window timer/event-loop and shutdown logs confirmed |
+| Final review | Git diff whitespace check passed; settings JSON parsed; branch/HEAD retained; no commit/merge |
+| Editor diagnostics | Initially zero; later two JSON-header IntelliSense include errors resolved by explicit dependency/compiler paths; final Problems API reports zero; original five messages unavailable |
+
+The first sandbox configure could not read installed Windows SDK metadata; initial
+Python commands could not access the venv's base interpreter. Approved direct
+execution outside the sandbox resolved both. The VS Code task API again returned
+`No invocation context`; saved commands were executed directly. The initial archive
+download needed approved network access; subsequent configuration used the local cache.
+
+Diagnostics investigation: pre-existing commit `c8bffdf` already corrected the editor
+C++20 setting and MSVC language-version assertion and added a fallback version macro.
+These explain possible earlier language-mode/editor-only symptoms, but no per-entry
+cause is claimed without the five messages. See [TESTING.md](docs/TESTING.md) for the
+evidence and limits of this investigation.
+The final refresh did expose two new JSON-header IntelliSense errors (include error
+and cannot-open-header). CMake already supplied the correct dependency to the real
+compiler, but the installed C/C++ extension lacked equivalent editor include paths;
+no CMake Tools extension is installed. Shared settings now specify the verified
+MSVC x64 compiler, the existing preset's Eigen/JSON/GoogleTest include directories
+and test fixture macro. These settings require configuration to populate the build
+tree and must follow toolset/build-directory changes. No Python setting changes
+from environment-tool side effects were retained.
+
+Known limitations and remaining work:
+- Signals are independent linear demonstrations, not aircraft dynamics or control.
+  No wall-clock pacing, scenario transitions, runtime profile CRUD, pause/restart,
+  advanced fault scheduling, or range/anomaly detection is included.
+- Queue/lifecycle tests passed; no race detector, long-duration load benchmark,
+  hardware validation, cross-platform or cross-toolchain certification was performed.
+  Exact floating-point transcendental results across toolchains are not guaranteed.
+- Profiles are limited to 256 sensors, 1 MiB and depth 16; sessions to 24 simulated
+  hours/10 million slots; queues to 1 million slots. Lifecycle calls have one owner;
+  `finish()` requires the active queue to have been drained by a consumer.
+- IPC schemas/server/client, dashboard integration, persistence, advanced analysis,
+  replay and reporting remain later phases; local JSON output is not an IPC contract.
+- Exact attribution of the five reported Problems entries remains unresolved because
+  the API exposes none. No diagnostic fixes are claimed solely from source inspection.
+
+Next: review this uncommitted implementation, then implement Phase 3 only when
+authorized. Detailed file inventory, mathematics and commands:
+[SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION.md).
+
+## Historical Phase 1 record
+
+The sections below retain the Phase 1 completion record as of 2026-12-17. Statements
+about unimplemented features and uncommitted work describe that historical state;
+the current Phase 2 status and evidence are above.
 
 ## Completed Features
 - Read the complete AGENTS.md, PROJECT_REQUIREMENTS.md, and original progress before

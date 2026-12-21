@@ -28,7 +28,7 @@ check. The documented direct CMake commands do not assume a developer-shell PATH
 | Standard library, Windows SDK, MSVC runtime | C++20 containers, concurrency, RAII; later Winsock local TCP | Existing VS installation; Windows system `ws2_32` library added with IPC |
 | Eigen 3.4.0 | Required linear algebra | Prefer `find_package(Eigen3 3.4 CONFIG)`; fallback hash-verified source archive in ignored build tree, no global installation |
 | GoogleTest 1.17.0 | Required C++ tests | Test-only, pinned/hash-verified archive; disabled when `BUILD_TESTING=OFF` |
-| nlohmann/json | Future JSON parsing/serialization | Deferred until configuration/IPC phase; pin and verify when introduced |
+| nlohmann/json 3.12.0 | Phase 2 JSON profile parsing and local diagnostic serialization | Pinned SHA-256 verified `json-3.12.0.tar.xz` via existing archive cache/FetchContent; private backend dependency, upstream tests/install disabled |
 
 Use CMake imported/interface targets rather than hardcoded include paths. Do not
 vendor compiler binaries or add a second toolchain. First configure may need network
