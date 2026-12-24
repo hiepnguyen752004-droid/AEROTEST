@@ -1,11 +1,11 @@
 find_package(Threads REQUIRED)
 add_library(aerotest_core STATIC src/application.cpp src/measurement.cpp
     src/sensor.cpp src/measurement_math.cpp src/profile.cpp src/acquisition.cpp
-    src/simulation_cli.cpp src/measurement_validator.cpp)
+    src/simulation_cli.cpp src/measurement_validator.cpp src/protocol.cpp src/telemetry_server.cpp)
 target_include_directories(aerotest_core PUBLIC include)
 target_compile_features(aerotest_core PUBLIC cxx_std_20)
-target_link_libraries(aerotest_core PUBLIC Eigen3::Eigen
-    PRIVATE nlohmann_json::nlohmann_json Threads::Threads)
+target_link_libraries(aerotest_core PUBLIC Eigen3::Eigen nlohmann_json::nlohmann_json
+    PRIVATE Threads::Threads ws2_32)
 target_compile_definitions(aerotest_core PRIVATE AEROTEST_VERSION="${PROJECT_VERSION}")
 
 add_executable(aerotest_backend src/main.cpp)
@@ -21,7 +21,7 @@ endforeach()
 
 if(BUILD_TESTING)
     add_executable(aerotest_backend_tests tests/application_test.cpp tests/sensor_test.cpp
-        tests/profile_test.cpp tests/acquisition_test.cpp)
+        tests/profile_test.cpp tests/acquisition_test.cpp tests/protocol_test.cpp)
     target_link_libraries(aerotest_backend_tests PRIVATE aerotest_core GTest::gtest_main)
     target_compile_definitions(aerotest_backend_tests PRIVATE
         AEROTEST_TEST_PROFILE="${PROJECT_SOURCE_DIR}/config/profiles/generic_demo.json")

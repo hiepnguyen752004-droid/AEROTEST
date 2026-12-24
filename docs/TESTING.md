@@ -149,3 +149,30 @@ needed for per-entry attribution.
 
 This is an initial traceability plan, not a completed V&V registry. Split requirements
 into atomic acceptance criteria and link individual tests as each phase is implemented.
+
+## Phase 4 requirement mapping
+
+Run the existing CTest presets after building each configuration and `python -m pytest`
+through the project venv. Python tests require the actual backend, defaulting to Debug;
+set `AEROTEST_BACKEND` to the Release executable to verify that configuration. Commands,
+protocol limits and diagrams are in [COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md).
+Executed counts/results are in [PROGRESS.md](../PROGRESS.md).
+
+| ID | Requirement | Actual test references / expected evidence |
+| --- | --- | --- |
+| COM-01 | Versioned NDJSON, partial/coalesced frames, bounds | Protocol.PartialAndCoalescedFramesAndLimits; Protocol.VersionEnvelopeMalformedAndDepthValidation; test_partial_coalesced_unicode_and_bounded_frames; test_reject_invalid_wire |
+| COM-02 | Typed measurements, original identity/time/sequence/quality/faults | Protocol.MeasurementsPreserveTypesQualityAndCounters; test_measurement_round_trip_preserves_precision_and_types; test_null_faults_and_findings_preserved; test_end_to_end_values_equal_existing_offline_simulation |
+| COM-03 | Real listener, exclusive binding, resource cleanup | CommunicationServer.BindsExclusivelyAndStopsIdempotently; test_actual_qt_demo_and_graceful_server_exit; test_server_shutdown_while_paused |
+| COM-04 | Existing lifecycle, ACK correlation, metadata/statistics | test_commands_errors_partial_coalesced_messages_and_reconnection; test_actual_qt_demo_and_graceful_server_exit; demo verifies stable paused totals, accepted sample count and contiguous sequences |
+| COM-05 | Malformed/unsupported/missing messages, invalid transitions and stale requests | test_reject_invalid_wire; test_sample_validation; test_commands_errors_partial_coalesced_messages_and_reconnection; test_duplicate_request_and_stale_session_are_rejected; test_server_handshake_idle_timeouts_and_version_errors |
+| COM-06 | Bounded slow/disconnected clients and shutdown | test_oversized_frame_disconnect_and_listener_survives; test_slow_client_backpressure_shutdown_and_listener_recovery; test_qt_handshake_timeout_and_pending_command_shutdown; MeasurementQueue.NonblockingDrainPreservesAccounting |
+| COM-07 | Async Qt, responsive event loop, reconnect without command replay | test_qt_automatic_reconnect_no_command_replay_and_event_loop; test_qt_rejects_bad_backend_and_handles_command_timeout (malformed/timeout/bad ACK parameterizations) |
+| COM-08 | Future metadata/unit/value compatibility (TEL-AVI-01 transport subset) | Protocol.GenericFutureChannelsAndPressureDecimals; test_future_catalog_is_generic; test_measurement_round_trip_preserves_precision_and_types; future producers/controls remain unsupported |
+
+All existing Phase 1-3 tests remain in the regression suite. Qt tests use actual
+QCoreApplication/QtNetwork and a separate native backend, not a mocked transport.
+The slow-client test verifies listener recovery after configured bounded backpressure/
+send timeout; it is not a memory profiler or exhaustive load benchmark. Schema file
+syntax and local references are checked separately; no JSON Schema runtime dependency
+has been added. Runtime validators enforce the wire contract. No race-detector,
+allocation-failure or long-duration certification is claimed.

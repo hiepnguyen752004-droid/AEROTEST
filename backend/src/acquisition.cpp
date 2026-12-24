@@ -44,6 +44,15 @@ std::optional<Measurement> MeasurementQueue::wait_pop() {
     changed_.notify_all();
     return result;
 }
+std::optional<Measurement> MeasurementQueue::try_pop() {
+    std::lock_guard lock(mutex_);
+    if (queue_.empty()) return std::nullopt;
+    auto result = std::move(queue_.front());
+    queue_.pop_front();
+    ++stats_.consumed;
+    changed_.notify_all();
+    return result;
+}
 void MeasurementQueue::close() {
     std::lock_guard lock(mutex_);
     closed_ = true;
@@ -88,6 +97,7 @@ Acquisition::Acquisition(const AircraftProfile& profile, SimulationTime duration
     : Acquisition(profile, AcquisitionOptions{duration, capacity}) { start(); }
 Acquisition::~Acquisition() { stop(); }
 std::optional<Measurement> Acquisition::wait_pop() { return queue_.wait_pop(); }
+std::optional<Measurement> Acquisition::try_pop() { return queue_.try_pop(); }
 std::vector<Measurement> Acquisition::wait_batch(std::size_t maximum) {
     if (maximum == 0 || maximum > 1000000) throw std::invalid_argument("Batch size must be 1..1000000");
     std::vector<Measurement> batch;

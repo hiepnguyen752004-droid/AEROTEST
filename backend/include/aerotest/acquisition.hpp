@@ -28,6 +28,7 @@ public:
     bool push(Measurement value);
     bool push(Measurement value, std::stop_token stop);
     std::optional<Measurement> wait_pop();
+    std::optional<Measurement> try_pop(); // Nonblocking drain for transport batches.
     void close();
     QueueStatistics statistics() const;
 private:
@@ -85,6 +86,7 @@ public:
     Acquisition(const Acquisition&) = delete;
     Acquisition& operator=(const Acquisition&) = delete;
     std::optional<Measurement> wait_pop();
+    std::optional<Measurement> try_pop();
     std::vector<Measurement> wait_batch(std::size_t maximum);
     void start();
     void pause();  // Barrier: no more generation/collection until resume.

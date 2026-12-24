@@ -4,12 +4,14 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 through 3. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 4. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
 basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
 steady-clock pacing, validation findings, bounded overflow policies, batch consumption
-and acquisition statistics by extending the existing DAQ classes. The Python application retains its independent
-initialization window. Dashboard, communication, database, replay and report generation
+and acquisition statistics by extending the existing DAQ classes. Phase 4 adds a
+loopback TCP server, versioned bounded JSON telemetry, lifecycle commands and a
+widget-independent asynchronous Qt client with a headless end-to-end demonstration.
+The Python GUI retains its initialization window. Dashboard, database, replay and report generation
 remain planned. See [PROGRESS.md](PROGRESS.md) for actual
 verification results and remaining work. No screenshots have been captured yet.
 
@@ -21,6 +23,7 @@ verification results and remaining work. No screenshots have been captured yet.
 - [Testing procedure and initial requirements traceability](docs/TESTING.md)
 - [Sensor architecture, file purposes, profile contract, formulas and limitations](docs/SENSOR_SIMULATION.md)
 - [DAQ producer-consumer diagram, classes, concurrency, lifecycle API, counters and testing](docs/DAQ.md)
+- [Implemented communication protocol, UML/sequence diagrams, bounds, recovery, commands and demo](docs/COMMUNICATION_PROTOCOL.md)
 
 The architecture uses a C++ acquisition/processing backend, localhost JSON messages,
 an asynchronous PySide6 frontend, a Python SQLite recording worker, and independent
@@ -122,8 +125,8 @@ creates the window, processes Qt events, and exits automatically:
 ```
 
 The installed console entry point `.\.venv\Scripts\aerotest.exe` is also available.
-The backend and frontend remain independent processes through Phase 3;
-starting one does not establish a connection to the other.
+The initialization GUI remains independent. Run the separate Phase 4 Qt client
+demonstration below to establish a real connection; dashboard wiring is Phase 5.
 
 The sensor CLI emits one local JSON diagnostic record per scheduled measurement
 to stdout and acquisition counts to stderr, then exits. Values are explicitly
@@ -131,6 +134,29 @@ synthetic. Time starts at zero in integer simulation nanoseconds; runs execute a
 fast as possible. Missing/invalid slots have null values and explicit quality/fault
 status. Engine speed is rad/s; fuel is a fraction. Profile editing, seeds, intervals,
 noise and faults are documented in [SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION.md).
+
+## Local telemetry demonstration (Phase 4)
+
+In PowerShell terminal 1, from the repository root:
+
+```powershell
+& .\build\windows-msvc\backend\Debug\aerotest_backend.exe --serve config/profiles/generic_demo.json --port 45454 --duration-ms 30000 --queue-capacity 256
+```
+
+In terminal 2, from the same root:
+
+```powershell
+& .\.venv\Scripts\python.exe -m aerotest.telemetry_demo --port 45454
+```
+
+The finite client requests metadata/status, starts real synthetic acquisition,
+receives scalar/vector/boolean telemetry, pauses and checks statistics, resumes,
+stops, verifies accepted sample count/sequence/time ordering and disconnects. Success
+prints `demo_complete` with exit code 0. The server remains available for a new client;
+Ctrl+C stops it, or add `--server-ms 15000` for a timed clean shutdown. Only
+`127.0.0.1` is supported, with one controlling client. See
+[communication documentation](docs/COMMUNICATION_PROTOCOL.md) for all options,
+protocol/schema details, concurrency, recovery behavior and limitations.
 
 ## Verification
 
@@ -141,6 +167,21 @@ noise and faults are documented in [SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION
 & .\.venv\Scripts\python.exe -m pip check
 ```
 
+Also build and test Release, and run the Python integration suite against that binary:
+
+```powershell
+& $cmake --build --preset windows-msvc-release --parallel
+& 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe' --preset windows-msvc-release
+$env:AEROTEST_BACKEND = (Resolve-Path .\build\windows-msvc\backend\Release\aerotest_backend.exe).Path
+& .\.venv\Scripts\python.exe -m pytest -q
+Remove-Item Env:AEROTEST_BACKEND
+```
+
+Python communication tests require a built backend. The default is the Debug binary;
+`AEROTEST_BACKEND` selects another build. Tests spawn real loopback servers and Qt
+clients, compare complete telemetry to the offline CLI, and exercise lifecycle,
+timeouts, errors, reconnect, bounded backpressure and graceful shutdown.
+
 Pytest runs its GUI smoke test in a subprocess with Qt's offscreen platform; the
 separate `--smoke-test` invocation above uses the normal Windows platform. Neither
 check proves future telemetry functionality or visual correctness. More test details
@@ -150,10 +191,13 @@ and requirement IDs are in [TESTING.md](docs/TESTING.md).
 
 Synthetic signals are independent constant/linear demonstrations with Gaussian noise
 and missing/invalid faults; no aircraft dynamics or operational control is included.
-IPC, SQLite, scenarios, advanced faults, calibration/analysis, recording and functional
+SQLite, scenarios, advanced faults, calibration/analysis, recording and functional
 dashboard pages remain later phases. Concurrency tests do not constitute race-detector
 coverage or long-duration performance certification. Exact random transcendental
 results across toolchains are not guaranteed. Session duration/sample and queue
 limits are documented in the sensor guide. No aircraft-use accuracy is claimed.
 Dependencies are pinned to the verified Windows/Python target; updates require
 fresh resolution and testing. Qt licensing needs review before redistribution.
+Phase 4 is Windows-only, single-client and loopback-only. Reconnect starts ready;
+there is no durable delivery, automatic command replay or resumed acquisition.
+Fatal error/shutdown messages are best-effort if a connection is already unusable.

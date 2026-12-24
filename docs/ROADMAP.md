@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phases 1 through 3 are implemented; Phase 4 communication is the next development task. Phase numbers below establish the development order
+Phases 1 through 4 are implemented; Phase 5 first dashboard is the next development task. Phase numbers below establish the development order
 for the complete [specification](../PROJECT_REQUIREMENTS.md); later phases require
 a subsequent implementation task. Finish, test, document, and update
 [progress](../PROGRESS.md) before moving to the next phase.
@@ -28,8 +28,9 @@ The 2026-12-22 DAQ request supersedes the former combined Phase 3 communication/
 
 Added 2026-12-24 for [requirements Section 20](../PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment).
 No phase is restarted, renumbered, or marked complete by this documentation change.
-Phases 1-3 remain the implemented foundation. Phase 4 is still the next implementation
-task; implement only one authorized phase at a time. The allocations below extend
+Phases 1-3 remain the implemented foundation. Phase 4 transport/schema capacity is now
+implemented and verified; Phase 5 is next. Implement only one authorized phase at a
+time. The allocations below extend
 the deliverables and acceptance evidence in the existing phase table. All proposed
 test references below are planning identifiers, not existing or executed tests.
 
@@ -67,6 +68,25 @@ test references below are planning identifiers, not existing or executed tests.
   [testing traceability](TESTING.md), compiles/tests affected components, documents
   formula domains and unresolved limitations, and updates [progress](../PROGRESS.md).
   No new feature has been tested by this planning update.
+
+## Phase 4 execution and completion (2026-12-24)
+
+Inspected the completed Phase 1-3 contracts before implementation. Added pure wire
+serialization/validation, an RAII Winsock server and bounded queue consumer composed
+with existing Acquisition, then a QTcpSocket client and real headless demonstration.
+The only DAQ extension is a nonblocking drain API for batching. No measurements or
+sensor interfaces were replaced; existing CLI behavior and regression tests remain.
+
+Phase 4 includes generic future channel/catalog metadata, capability negotiation,
+unsupported-command rejection and fixed configuration revision zero. Environmental
+models, dynamic attitude/pressure controls, recording and full instruments remain
+assigned to their existing later phases. No Phase 5 GUI work is included.
+
+Debug/Release builds and CTest, Python regression/integration checks against both
+configurations, real two-process telemetry and limitations are recorded in
+[progress](../PROGRESS.md). See [protocol](COMMUNICATION_PROTOCOL.md) for class/sequence
+diagrams, execution commands, failure/recovery semantics and bounded resource ownership.
+Actual requirement-to-test mapping is in [testing](TESTING.md#phase-4-requirement-mapping).
 
 ## Phase 3 execution plan (before implementation)
 

@@ -339,6 +339,14 @@ The Python frontend must remain responsive if the C++ backend disconnects.
 
 Never block the graphical interface while waiting for backend responses.
 
+Phase 4 implementation (2026-12-24): the local server, widget-independent asynchronous
+Qt client, versioned telemetry/catalog/command protocol and acquisition lifecycle
+integration are implemented. The normative current contract, bounds, class relationships,
+commands and test evidence are documented in [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md).
+Scenario, profile-editing, environment, fault-injection and recording commands remain
+later-phase capabilities; unsupported commands are explicitly rejected. Phase 5 owns
+dashboard integration. See [PROGRESS.md](PROGRESS.md) for executed verification.
+
 ## 11. Flight Data Recording
 
 Implement persistent flight test recording using SQLite.
@@ -577,7 +585,9 @@ If compilation or testing cannot be performed, explicitly report that limitation
 
 ## 20. Additional Synthetic Aviation Instrumentation and Environment
 
-Status: requirements and design only (2026-12-24); not implemented or verified.
+Status: aviation models and interactive instruments remain requirements/design only
+(2026-12-24). Phase 4 has implemented and tested generic transport capacity for future
+channels, metadata and capabilities; this does not verify their physical calculations.
 These requirements extend Sections 3-8 and 10-14 within the existing phased project.
 Preserve the completed sensor simulation, acquisition system, OOP interfaces, and
 automated tests. Do not restart or renumber the development phases. All calculations
@@ -697,5 +707,7 @@ accordingly. All offered controls must work; no fabricated readings or fake cont
 
 Phase ownership and proposed test references are in the
 [existing roadmap](docs/ROADMAP.md#aviation-extension-allocation-planned).
-This documentation update authorizes no source implementation, commit, or merge.
+The original requirements update authorized documentation only. Subsequent explicit
+Phase 4 authorization covers communication implementation; it does not authorize
+later-phase models/instruments or automatic commits/merges.
 

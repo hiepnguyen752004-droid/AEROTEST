@@ -1,5 +1,6 @@
 #include "aerotest/application.hpp"
 #include "aerotest/simulation_cli.hpp"
+#include "aerotest/telemetry_server.hpp"
 
 #include <Eigen/Core>
 #include <ostream>
@@ -25,11 +26,14 @@ int run_application(const std::span<const std::string_view> arguments,
     if (arguments.size() == 1 && arguments.front() == "--help") {
         output << "Usage: aerotest_backend [--help | --version]\n"
                   "       aerotest_backend --simulate PROFILE [--duration-ms N] [--queue-capacity N]\n"
-                  "Synthetic offline acquisition only; no aircraft control or IPC.\n";
+                  "       aerotest_backend --serve PROFILE [--port N] [--duration-ms N] [--queue-capacity N] [--server-ms N]\n"
+                  "Synthetic acquisition and loopback telemetry; no aircraft control.\n";
         return 0;
     }
     if (!arguments.empty() && arguments.front() == "--simulate")
         return run_sensor_demo(arguments, output, errors);
+    if (!arguments.empty() && arguments.front() == "--serve")
+        return run_server_demo(arguments, output, errors);
     if (!arguments.empty()) {
         errors << "Unsupported arguments. Use --help for usage.\n";
         return 2;
@@ -39,7 +43,7 @@ int run_application(const std::span<const std::string_view> arguments,
            << EIGEN_WORLD_VERSION << '.' << EIGEN_MAJOR_VERSION << '.'
            << EIGEN_MINOR_VERSION << ").\n"
               "Synthetic telemetry and offline engineering analysis project.\n"
-              "Use --simulate PROFILE for synthetic acquisition. Local IPC is not implemented.\n";
+              "Use --simulate PROFILE for offline acquisition or --serve PROFILE for loopback telemetry.\n";
     return 0;
 }
 

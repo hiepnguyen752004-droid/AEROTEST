@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; Phases 1 through 3 are implemented. Later components remain planned.
+Status: full-system design; Phases 1 through 4 are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -37,7 +37,8 @@ flowchart LR
 The diagram describes the full target system. Phase 2 implements JSON profile
 loading, synthetic sensors, bounded acquisition and basic Eigen operations, described
 in [sensor simulation](SENSOR_SIMULATION.md). Backend and Python entry points remain
-independent; neither opens a telemetry socket or creates a database yet.
+independent by default. Phase 4 `--serve` opens a loopback socket and the separate
+Qt telemetry client connects asynchronously; neither creates a database.
 
 | Module | Owner and responsibilities | Interface and constraints |
 | --- | --- | --- |
@@ -60,7 +61,11 @@ as simulated sensors. Keep entry points limited to argument parsing and lifecycl
 Do not duplicate production mathematics in the frontend; independent NumPy calculations
 serve offline validation and analysis.
 
-Phase 3 extends the existing acquisition coordinator with lifecycle controls, optional pacing, validation and statistics. Its implemented producer-consumer boundary and synchronization are documented in [DAQ.md](DAQ.md). Communication and GUI integration remain future work.
+Phase 3 extends the existing acquisition coordinator with lifecycle controls, optional pacing, validation and statistics. Its implemented producer-consumer boundary and synchronization are documented in [DAQ.md](DAQ.md).
+Phase 4 composes that coordinator with a Winsock server, bounded outbound queue,
+dedicated DAQ consumer and widget-independent Qt client. Ownership, implemented
+class/sequence diagrams, error behavior and wire contracts are documented in
+[COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md). GUI integration remains Phase 5.
 
 ## Runtime lifecycle and threading (planned integration)
 
@@ -84,6 +89,12 @@ timestamps. Reproducibility records seed, schema, scenario, profile, and softwar
 versions; thread scheduling must not change the PRNG draw order.
 
 ## Message contract proposal (Phase 4 implementation)
+
+Implemented Phase 4 contract: [COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md)
+and [JSON Schema](../schemas/communication-v1.schema.json). Those documents and runtime
+validators define current names (`hello`, `hello_ack`, `ack`, `status`, etc.). The
+paragraphs below retain the original broader proposal for future scenario/recording
+events and controls; they are not a claim that those later features exist.
 
 One UTF-8 JSON object per line; protocol version starts at 1. Initial maximum frame
 size: 1 MiB, configurable downward. Reject oversized frames before unbounded allocation.
@@ -144,8 +155,12 @@ checks only dependency availability and initialization.
 ## Aviation extension integration (planned)
 
 The requirements in [Section 20](../PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment)
-extend the existing modules. All behavior in this section is planned, not implemented
-or numerically verified. See the [phase allocation](ROADMAP.md#aviation-extension-allocation-planned).
+extend the existing modules. Phase 4 implements generic transport serialization,
+catalog semantics, capability negotiation and static revision-zero contracts; future
+channel fixtures verify extensibility. Environmental/attitude production models,
+dynamic configuration commands/events and instruments in this section remain planned,
+not implemented or numerically verified. See the [phase allocation](ROADMAP.md#aviation-extension-allocation-planned)
+and [current wire contract](COMMUNICATION_PROTOCOL.md).
 
 ### State and module ownership
 

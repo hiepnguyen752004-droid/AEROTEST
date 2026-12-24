@@ -1,13 +1,134 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 through 3 are implemented and verified on Windows x64.
-Phase 3 changes remain uncommitted on the existing `feature/phase-2` branch;
-no commit, branch change or merge was performed.
+Phases 1 through 4 are implemented and verified on Windows x64.
+Phase 4 changes remain uncommitted on the existing branch;
+no commit, branch change, merge or push was performed.
 
 ## Current Phase
-Phase 3 - Data Acquisition System (complete).
-Phase 4 communication and Phase 5 first dashboard remain future tasks.
+Phase 4 - Local Communication and Telemetry Integration (complete).
+Phase 5 first dashboard remains the next development task.
+
+## Phase 4 implementation and verification (2026-12-24)
+
+Explicit Phase 4 implementation authorization superseded the earlier requirements
+task's documentation-only scope. Inspected the existing requirements, progress,
+roadmap, architecture, sensor/profile/measurement/acquisition code, CLI, CMake,
+Python GUI entry points, tests and editor tasks before implementing communication.
+The supplied progress attachment was not edited; this is the live repository log.
+
+Implemented:
+
+- Modular C++20 Winsock TCP server bound exclusively to `127.0.0.1`, configurable
+  port, RAII socket/runtime cleanup, nonblocking partial send/receive, finite timeouts,
+  single controlling client, reconnection-ready listener and bounded graceful shutdown.
+- Version 1 newline-delimited UTF-8 JSON envelope and structural schema; bounded
+  incremental framing, typed sample/catalog/statistics serialization, handshake,
+  capabilities, telemetry/batches, commands/ACKs, statistics, metadata, status,
+  errors and heartbeats. Original time/sequence/units/quality/faults/findings retained.
+- Acquisition lifecycle integration through existing Acquisition/MeasurementQueue;
+  start/pause/resume/stop/statistics/metadata/status, transition/session validation,
+  request correlation and bounded duplicate-request guard. Only `try_pop` was added
+  to DAQ for nonblocking bounded batch draining; no structures/classes were replaced.
+- One transport consumer, stop-aware bounded outbound FIFO, bounded socket writes,
+  slow-client termination and join/wakeup ordering for paused/full/disconnected cases.
+  No second sensor scheduler or acquisition producer was introduced.
+- Widget-independent QObject/QTcpSocket client, signals, validated JSON, bounded
+  outstanding commands/write buffering, timer-driven timeouts/heartbeats/reconnect,
+  no blocking socket waits and no automatic replay of commands after connection loss.
+- Headless QCoreApplication end-to-end demo checks real backend measurements,
+  pause-invariant statistics, accepted sample count and contiguous timestamped
+  sequence before graceful client disconnect. Existing backend/GUI CLI paths retained.
+- Generic future metadata/semantic kinds, frames, value shapes, units, provenance
+  fields and configuration revision capacity. Future fixtures preserve 29.92,
+  29.95 and 30.05 inHg and hPa numeric values without integer truncation. Actual
+  environment/attitude models, dynamic setting commands and instruments remain
+  later-phase work. Live sessions currently use immutable configuration revision 0.
+
+Architecture: constructor-injected profile/options, composition of existing DAQ,
+pure wire functions, private server implementation, smart pointers and RAII ownership.
+Existing ISimulatedSensor/SyntheticSensor provide shared abstraction/polymorphism;
+no unnecessary new inheritance hierarchy. Qt networking remains independent of widgets.
+Class and sequence diagrams, detailed resource/thread ownership, protocol and exact
+PowerShell commands are in [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md).
+
+Files created:
+
+- [protocol.hpp](backend/include/aerotest/protocol.hpp),
+  [protocol.cpp](backend/src/protocol.cpp)
+- [telemetry_server.hpp](backend/include/aerotest/telemetry_server.hpp),
+  [telemetry_server.cpp](backend/src/telemetry_server.cpp)
+- [protocol_test.cpp](backend/tests/protocol_test.cpp)
+- [protocol.py](frontend/aerotest/protocol.py),
+  [telemetry_client.py](frontend/aerotest/telemetry_client.py),
+  [telemetry_demo.py](frontend/aerotest/telemetry_demo.py)
+- [test_protocol.py](frontend/tests/test_protocol.py),
+  [test_communication.py](frontend/tests/test_communication.py)
+- [communication-v1.schema.json](schemas/communication-v1.schema.json),
+  [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md)
+
+Files modified:
+
+- [acquisition.hpp](backend/include/aerotest/acquisition.hpp),
+  [acquisition.cpp](backend/src/acquisition.cpp),
+  [application.cpp](backend/src/application.cpp), [backend/CMakeLists.txt](backend/CMakeLists.txt)
+- [README.md](README.md), [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md),
+  [PROGRESS.md](PROGRESS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md),
+  [ROADMAP.md](docs/ROADMAP.md), [TESTING.md](docs/TESTING.md)
+
+Verification actually executed, using the existing x64 MSVC/CMake and project
+CPython 3.14.2 venv:
+
+| Check | Final result |
+| --- | --- |
+| CMake regeneration/configuration | Passed with cached existing dependencies and approved access to installed Windows SDK metadata |
+| Debug compilation/link | Passed; core, backend and GoogleTest targets; no warnings in final build |
+| Release compilation/link | Passed; core, backend and GoogleTest targets; no warnings in final build |
+| Debug CTest | 51/51 passed (48 GoogleTests and 3 executable checks), including all 45 prior checks |
+| Release CTest | 51/51 passed, including all prior checks |
+| Full Pytest against Debug backend | 57/57 passed, including all 9 existing Python startup/dependency regressions |
+| Full Pytest against Release backend | 57/57 passed |
+| Actual cross-process telemetry | Full 300 ms native run matched the existing offline CLI exactly for measurement values, timestamps, sequences, identifiers, units and fault/validity states |
+| Actual Qt lifecycle demonstration, both configurations | Subprocess exit 0 and demo_complete; metadata/status/start/pause/statistics/statistics/resume/stop/statistics; stable paused total; accepted count/sequence and scalar/vector/boolean checks; backend timed graceful exit 0 |
+| Errors and recovery | Real partial/coalesced TCP, malformed/missing/version/oversized messages, invalid transitions, duplicate/stale requests, reconnect without command replay, handshake/idle/command timeouts, bad ACK correlation, slow-client recovery and shutdown while paused passed |
+| Python syntax/dependencies | compileall exit 0; pip check: no broken requirements |
+| Editor diagnostics | Problems API reports no errors |
+| Documentation/schema | JSON Schema parsed and local definition references resolve; local file links checked; Git whitespace check passed |
+
+Six new GoogleTests cover framing/bounds, protocol validation, typed measurements,
+future channels/decimal settings, exclusive binding/stop, and nonblocking queue
+accounting. New Pytest checks cover both pure protocol and actual raw-TCP/Qt/process
+integration. COM-01 through COM-08 map requirements to actual tests in
+[TESTING.md](docs/TESTING.md#phase-4-requirement-mapping).
+
+The task API again returned `No invocation context`; the existing saved build command
+was run directly. Initial sandbox attempts could not access installed SDK metadata
+or the venv's base interpreter; approved execution resolved those environment limits.
+The first build exposed a shadowed-local warning, corrected before both final builds.
+Python environment tooling added an unrelated editor setting as a side effect; its
+change was reverted. No dependencies or compilers were installed or upgraded.
+
+Known limitations / remaining work:
+
+- Windows-only, localhost-only, one controlling client; no broadcast, authentication,
+  encryption, durable delivery, telemetry backlog replay or remote deployment support.
+- Disconnect/server shutdown terminates the acquisition and can discard unsent
+  telemetry. A new connection starts ready and requires explicit start; a timed-out
+  command result may be unknown and is never automatically retried.
+- Fatal error and shutdown notices are best-effort when sockets are already unusable;
+  EOF/status/error signals remain authoritative. Duplicate protection retains only
+  the most recent 256 request IDs per connection, not persistent exactly-once state.
+- Server lifecycle calls have one owner. Client methods run on the owning Qt thread;
+  subscribers must bound storage and avoid blocking signal handlers. Ordinary OS
+  timing provides no real-time guarantee. No race detector, long-duration soak,
+  exhaustive allocation-failure injection, forced Ctrl+C UI automation or non-Windows
+  certification was run. No unresolved build/test errors remain in executed checks.
+- Generic schema support does not implement new profile kinds, nonzero live config
+  revisions, future environment/attitude/altimeter controls, physical models, recording,
+  replay or instruments. Phase 5 dashboard integration remains future work. Stop here
+  until the next phase is authorized; no automatic Git publication.
+
+The entries below retain earlier task completion records and their historical status.
 
 ## Aviation instrumentation requirements extension (2026-12-24)
 
