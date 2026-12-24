@@ -141,6 +141,194 @@ Phase 2 tests known Eigen vector/matrix references and reproducible sensor fixtu
 Calibration datasets and independent NumPy validation remain Phase 11 work. Phase 1
 checks only dependency availability and initialization.
 
+## Aviation extension integration (planned)
+
+The requirements in [Section 20](../PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment)
+extend the existing modules. All behavior in this section is planned, not implemented
+or numerically verified. See the [phase allocation](ROADMAP.md#aviation-extension-allocation-planned).
+
+### State and module ownership
+
+- Scenario management owns a synthetic physical state (actual altitude and
+  air-relative velocity/orientation), an environmental configuration (pressure
+  reference or prescribed local static pressure, temperature, humidity, mean wind,
+  gust schedule/seed), and a separate instrument configuration (selected altimeter
+  setting). One simulation clock drives them. Profile defaults are copied into
+  versioned session configuration; acknowledged manual changes form timed events.
+- Sensor simulation composes existing sensor and noise/fault abstractions with
+  those states. Reuse `ISimulatedSensor`, `SyntheticSensor`, channel metadata and
+  deterministic scheduling; extend types/validation when their phase needs it.
+  No second acquisition loop or replacement sensor family is planned. Physical
+  reference channels and noisy measurements have distinct provenance and IDs.
+- C++ mathematical processing computes atmospheric state, ideal air data, rotations,
+  wind projections, and derived altitudes from consistent timestamped inputs. Use
+  Eigen for vector/matrix operations and reusable pure functions for atmosphere.
+  Physical truth can supply reference results while instrument-derived channels use
+  the documented measurement inputs; faults must not mutate physical truth.
+- Acquisition retains its current lifecycle, validation, bounded buffers, sequence
+  semantics, and regression tests. Related derived channels carry input times and a
+  state/configuration revision. Do not combine mixed revisions or silently use stale
+  samples; Phase 7 defines bounded alignment/age limits and dependency quality rules.
+- Python sends asynchronous commands and renders backend results. Phase 10 owns
+  the functional gauges; Phase 11 NumPy analysis independently checks recorded
+  calculations. Frontend unit conversion is presentation only.
+
+Scenario configuration declares either an atmosphere-derived mode (compute pressure
+and ISA temperature at physical altitude from a reference atmosphere, with explicit
+temperature deviation) or a prescribed-local-conditions mode (use configured local
+pressure and temperature directly). Humidity is independently configured in either
+mode. Prescribed conditions need not agree with actual altitude; label this as a
+synthetic discrepancy. Changing altimeter setting affects neither mode's environment.
+Configured targets, measured values, and derived results remain distinguishable.
+
+### Phase 4 extensible communication contract
+
+Retain the proposed envelope, framing limits, sequence/time semantics, nullable
+invalid payloads, and correlated acknowledgment/error handling. Phase 4 must define
+and test the following design contracts before future producers/controls exist:
+
+- A versioned channel catalog with stable semantic IDs, value shape (scalar/vector/
+  status), canonical unit, coordinate frame and reference datum, angle convention,
+  source/derived/reference role, dependency IDs and model/version metadata. Candidate
+  semantics include pitch, roll/bank, yaw, true heading, physical vertical speed,
+  true track, mean/instantaneous wind, gusts, OAT, local static pressure, relative
+  humidity, IAS/TAS/groundspeed, wind components, four altitude types, applied
+  altimeter setting, turn rate and synthetic slip/skid. Roll/bank uses one channel.
+- Preserve typed scalar/vector/status samples, original validity, injected-fault
+  provenance and validation findings rather than flattening them into one number or
+  generic error. Catalog and batch schemas associate measurements with configuration
+  revisions and source simulation times; distinguish missing, stale, unsupported,
+  and invalid values. Angle values are radians on the wire; RH is a fraction.
+- Distinct payload fields/semantics for local static pressure, atmospheric reference
+  pressure, and selected setting (all canonical Pa); conversion controls also carry
+  entered unit/resolution so exact inHg steps survive round trips. Configuration
+  snapshots and change events carry revision and effective `sim_time_ns`.
+- Versioned command payloads for future attitude/environment targets, ISA preset,
+  and altimeter setting. Validate finite values, unit/range, session state and
+  revision; acknowledgments return the applied value/revision/effective time.
+  Rejected commands leave state unchanged. Capability negotiation declares supported
+  channel and command sets; reject unsupported commands explicitly. An extensible
+  catalog does not imply that existing strict profile parsers accept unknown fields.
+- Document compatible additive catalog evolution and rejection of unsupported major
+  schemas. Clients skip unknown optional channels safely, and mark absent required
+  capabilities unavailable; unknown required fields/types are errors. Compatibility
+  tests use synthetic future-channel fixtures without adding their source models.
+
+Phase 4 implements only transport/schema/capability handling. Profile configuration
+arrives in Phase 6 and runtime producers, calculations and commands in Phase 7.
+Phase 5 may show only supported data; it must not invent future instrument readings.
+
+### Recording and replay extension
+
+Phase 8 migrations store the catalog, model/constants version, immutable physical/
+environment/instrument configuration, seed, dependency quality, and configuration
+events alongside measurements. Store the applied setting at each revision, not
+only a session's final setting. Preserve sample/revision association and order
+events deterministically at a shared timestamp. Exports retain units and provenance.
+Phase 9 schedules the same state changes in reproducible automatic scenarios.
+Phase 12 renders recorded values and applied settings, including invalid states;
+seeking restores the applicable revision without generating random data or applying
+current live settings. Phase 14 reports distinguish all four altitude quantities
+and disclose the selected model and simplifying assumptions.
+
+### Aviation mathematical design
+
+These formulas are a proposed bounded educational model for Phase 7 production
+calculations and Phase 11 independent NumPy verification. Phase 13 collects their
+executed evidence. Choose and document tested numeric ranges/tolerances during
+implementation; the formulas here are not evidence of correctness in executable code.
+
+**Frames and attitude.** Use a right-handed local North-East-Down (NED) frame and
+body forward-right-down axes for these channels. Existing generic educational XYZ
+channels retain their own frame labels and require an explicit mapping before reuse.
+Roll `phi` is positive right-bank, pitch `theta` positive nose-up, yaw `psi` positive
+clockwise from true north. Body-to-NED rotation is
+`R = Rz(psi) Ry(theta) Rx(phi)`, where each matrix is the standard right-handed active
+axis rotation. Require `R^T R = I` and `det(R) = +1` within tolerance. In this simplified
+shared reference, heading equals wrapped yaw; retain separate semantics to permit
+future sensor offsets. Heading/track/wind direction wrap to [0, 2*pi); display degrees.
+Euler attitude is singular at pitch +/-90 degrees: reject unsupported input ranges
+or explicitly flag ambiguity; do not claim globally valid Euler extraction.
+Vertical speed is `dh_actual/dt`, positive upward, with documented discrete derivative
+and endpoint behavior. A pressure-setting jump must not create a physical climb.
+
+**Wind and air data.** All velocities below use m/s internally. For wind speed `W`
+and meteorological from-direction `d`, horizontal wind toward components are
+`w_N = -W cos(d)`, `w_E = -W sin(d)`. Gusts are seeded/time-indexed perturbations
+in this vector space; reported instantaneous direction/speed derive from the resulting
+vector (direction undefined for calm wind). For heading `H`, forward horizontal
+unit vector `f = (cos(H), sin(H))`, right vector `r = (-sin(H), cos(H))`:
+`headwind = -w dot f`, `tailwind = w dot f`, `crosswind_right = w dot r`.
+Compute `v_ground_NED = R v_air_body + w_NED`, with zero vertical wind in the initial
+model. `TAS = ||v_air_body||`, horizontal `GS = hypot(v_ground_N, v_ground_E)`,
+`track = wrap(atan2(v_ground_E, v_ground_N))`. Track is null/flagged below a chosen
+documented GS threshold. The configured air-relative body vector defines air motion;
+do not equate pitch to flight-path angle unless an explicit zero-angle-of-attack/
+zero-sideslip scenario sets `v_air_body = (TAS, 0, 0)`. Otherwise attitude and scripted
+physical altitude need not describe consistent dynamics; flag/document that limitation.
+
+For an ideal, low-speed incompressible pitot/static instrument,
+`q = 0.5 rho TAS^2` and `IAS = sqrt(2 q / rho0) = TAS sqrt(rho/rho0)`;
+inverse `TAS = IAS sqrt(rho0/rho)` is allowed when IAS is the configured source.
+Choose one source per scenario, never solve a circular dependency. This equates IAS
+to equivalent airspeed by assuming zero instrument/position error and negligible
+compressibility. It excludes calibrated-air-speed corrections and high-Mach use.
+
+**Atmosphere and altitudes.** Initial scope is the ISA tropospheric lapse model,
+geopotential altitude `0 <= h <= 11000 m`, constant gravity and dry-air gas constants:
+`T0 = 288.15 K`, `p0 = 101325 Pa`, `L = 0.0065 K/m`,
+`g0 = 9.80665 m/s^2`, `Rd = 287.05287 J/(kg K)`, `Rv = 461.5 J/(kg K)`.
+Treat scenario altitude as geopotential altitude above the synthetic MSL datum;
+ignore geometric/geopotential differences within this model. Let `n = g0/(Rd L)`.
+ISA uses `T_ISA(h) = T0 - L h`, `p_ISA(h) = p0 (1 - L h/T0)^n`,
+`rho_ISA(h) = (p0/(Rd T0)) (1 - L h/T0)^(n-1)`.
+In atmosphere-derived mode replace `p0` by the configured sea-level reference
+pressure to compute local pressure; configured temperature deviation affects local
+density but does not silently change this simplified pressure-height law. This is
+not a full nonstandard hydrostatic atmosphere solver. Prescribed mode uses local
+pressure/temperature directly. ISA preset chooses zero deviation, RH and wind.
+
+Define `A(p, p_ref) = (T0/L) [1 - (p/p_ref)^(1/n)]` for positive pressures.
+`h_indicated = A(p_static, p_setting)`; `h_pressure = A(p_static, p0)`.
+`h_actual` remains scenario-owned. Raising `p_setting` at fixed `p_static` raises
+indicated altitude only. This is a simplified QNH-style instrument model; no QFE,
+terrain, airport elevation, magnetic variation or operational altimetry correction
+is implied. Reject/flag results outside supported model ranges; never silently clamp
+them. A setting is not a measurement of the local atmosphere.
+
+For moist-air density let `u` be RH in [0,1], `Tc = T - 273.15`, and
+`e_sat = 611.2 exp(17.67 Tc/(Tc + 243.5)) Pa` (Magnus liquid-water approximation,
+initial supported OAT range 0 to 50 degrees C). Then `e = u e_sat` and
+`rho = (p_static-e)/(Rd T) + e/(Rv T)`. Require finite inputs, `T > 0`,
+`p_static > 0`, `0 <= e < p_static`, and the documented temperature range; reject
+unsupported moist-air/ice regimes. Dry ISA checks (`u=0`) use the dry gas law directly
+over the tropospheric range, including temperatures below zero. The ISA preset's
+dry humidity is explicit. With `rho0 = p0/(Rd T0)`, define density altitude by
+`h_density = (T0/L) [1 - (rho/rho0)^(1/(n-1))]`, the inverse dry ISA density law.
+Humidity changes local density, not the ISA reference. Negative or above-troposphere
+derived altitudes are unavailable in this initial bounded model and require a later
+documented extension rather than extrapolation. Physical truth can remain displayed.
+
+**Pressure controls and numerical checks.** `1 inHg = 3386.389 Pa`,
+`1 hPa = 100 Pa`, `1 kt = 1852/3600 m/s`, `1 ft = 0.3048 m`,
+`1 ft/min = 0.3048/60 m/s`. Store inHg steps as integer hundredths and convert at
+the boundary; avoid adding 0.01 repeatedly in binary floating point. hPa entry uses
+0.1 hPa resolution, retaining the canonical applied Pa value rather than repeatedly
+rounding on unit toggles. A subsequent inHg step snaps once to the nearest hundredth
+then applies +/-1 step; use round-half-up for positive settings. Profile validation
+defines the accepted setting range, and boundary steps are explicitly rejected.
+Display conversions never overwrite canonical state. `29.92 * 3386.389` is
+approximately 101320.8 Pa, so use exact `p0` for pressure altitude even when the
+standard setting display rounds to 29.92. Test all three requested settings,
+bidirectional stepping/unit toggles, monotonicity and ALT-02 invariants, wind signs,
+angle wraps, inverse ISA formulas, invalid states and recorded revision replay.
+
+Turn-coordinator presentation uses a documented synthetic heading-turn-rate channel
+and separate slip/skid indication; compute rate from unwrapped heading over simulation
+time or provide an explicitly configured rate. Do not estimate coordination from
+bank alone. All formulas exclude real sensor certification, navigation, aerodynamic
+force integration, and operational atmospheric prediction.
+
 ## Repository structure
 
 ```text

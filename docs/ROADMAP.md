@@ -24,6 +24,50 @@ a subsequent implementation task. Finish, test, document, and update
 
 The 2026-12-22 DAQ request supersedes the former combined Phase 3 communication/dashboard scope. Phase 2 remains the reusable foundation; DAQ is Phase 3, communication is Phase 4 and the first dashboard is Phase 5. Later phases shift by two. No communication or dashboard implementation is included in Phase 3.
 
+## Aviation extension allocation (planned)
+
+Added 2026-12-24 for [requirements Section 20](../PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment).
+No phase is restarted, renumbered, or marked complete by this documentation change.
+Phases 1-3 remain the implemented foundation. Phase 4 is still the next implementation
+task; implement only one authorized phase at a time. The allocations below extend
+the deliverables and acceptance evidence in the existing phase table. All proposed
+test references below are planning identifiers, not existing or executed tests.
+
+| Requirement | Existing phases and implementation responsibilities | Planned acceptance / test reference |
+| --- | --- | --- |
+| ATT-01: pitch, roll/bank, yaw, heading, vertical speed, ground track; configurable synthetic attitude | 4: channel/frame/schema capacity; 6: profile/sensor configuration; 7: backend synthetic state, targets, rates, noise/faults and derived vertical speed/track; 9: scripted histories; 10: attitude/heading/VSI presentation; 11: independent math checks | Planned ATT-REF: signs, wrapping, yaw/heading reference, roll/bank alias, deterministic histories, physical vertical speed, undefined stationary track, invalid dependency propagation |
+| ENV-01: wind direction degrees, speed knots, gusts, OAT, pressure, RH and standard atmosphere | 4: environmental catalog/config contracts; 6: ranges/units/defaults; 7: backend local conditions, ISA preset, wind/gust generation and explicit prescribed/derived modes; 9: timed weather scenarios; 10: environmental readouts; 11: atmosphere/wind reference analysis | Planned ENV-REF: ISA sea-level constants, dry lapse profile, humidity bounds/unsupported regimes, deterministic gusts, meteorological from-direction and knots conversion; local pressure distinct from setting |
+| ALT-01: interactive setting in inHg/hPa, 0.01 inHg steps, 29.92/29.95/30.05 | 4: distinct setting command/state/revision contract; 6: default/range/unit configuration; 7: backend acknowledged setting changes and exact step handling; 10: interactive 2D altimeter/control; 11: conversion reference checks | Planned ALT-STEPS: exact hundredth steps and bounds, hPa entry, unit-toggle round trips, async acknowledgment/error/stale behavior; no cumulative decimal drift |
+| ALT-02: indicated, pressure, density and actual altitudes; immutable physical altitude on setting changes | 7: C++ atmosphere/altitude service and state separation; 8: persist applied settings and all altitude types; 10: four labeled altitude displays; 11: independent NumPy validation; 12: seek restores recorded setting and altitudes | Planned ALT-INVARIANTS: fixed actual altitude/pressure/temperature/RH while 29.92 -> 29.95 -> 30.05 raises indicated altitude only; pressure/density altitude and physical VSI unchanged; exact ISA reference separate from rounded 29.92 |
+| AIR-01: IAS, TAS, groundspeed, head/tail/crosswind and track | 4: typed/unit/frame contracts; 6: input-source/range configuration; 7: Eigen ground-velocity addition/projections and density airspeed correction; 9: repeatable wind scenarios; 10: airspeed/wind/track presentation; 11: NumPy vector/air-data checks | Planned AIR-REF: calm/cardinal/head/tail/cross winds, heading versus track, horizontal GS versus 3D TAS, source-mode consistency, low-speed assumptions, near-zero track invalidity |
+| MATH-AVI-01: linear algebra, trigonometry, atmosphere, formulas/assumptions | 7: shared C++20/Eigen production calculations with component tests and formula documentation before use; 11: NumPy independent offline checks and analysis displays; 13: V&V registry and coverage; 14: model limitations in reports | Planned AVI-MATH: rotation invariants, known vectors, dimensional/round-trip ISA checks, singular/domain limits, missing/nonfinite inputs and documented absolute/relative tolerances |
+| INST-01: horizon, heading, adjustable altimeter, airspeed, VSI, turn coordinator and engine instruments | 5: minimal live dashboard using supported channels only; 6: profile-driven ranges/channel availability; 7: backend turn-rate/slip-skid and other instrument inputs; 10: all listed functional 2D instruments, including existing engine channels | Planned INST-UI: actual backend data, usable controls, correct units/ranges/signs, heading wrap in turn-rate display, independent slip/skid, resize/load, disconnected/stale/missing states |
+| TEL-AVI-01: future attitude/environment telemetry within Phase 4 | 4: versioned extensible catalog and sample/config/command schemas, units/frames/quality/provenance/revisions, capability negotiation; 7: enable later producer/control capabilities without a parallel protocol | Planned AVI-SCHEMA: synthetic future-channel fixture round trips, scalar/vector/status and null quality, unknown optional channels, absent/unsupported capabilities, major-version rejection, unsupported commands, size bounds; no future feature implementation required in Phase 4 |
+| DATA-AVI-01: recording, replay, analysis, validation and reports | 8: schema/migrations/catalog, state snapshots and timed configuration changes; 9: automatic scenarios share the same backend semantics; 11: offline analysis; 12: exact recorded state replay; 13: requirement-linked executed evidence; 14: reports/exports with model provenance and limitations | Planned AVI-DATA: revision/sample consistency, same-time event ordering, deterministic scenarios at all playback speeds, setting-aware seek, no random regeneration, export/report distinction among altitude types |
+
+### Dependencies and phase completion rules for this extension
+
+- Phase 4 reserves and validates compatible contracts; it does not implement weather,
+  attitude, air-data mathematics or instrument controls. Keep existing strict profile
+  validation until a versioned extension is implemented in Phase 6. Test contracts
+  with synthetic fixtures, not unsupported production sensor declarations.
+- Phase 6 introduces profile/sensor configuration and validation only; runtime
+  control and derived aviation calculations belong to Phase 7. Retain existing
+  `Simulation`, sensor interfaces, acquisition/validation/buffering and regression
+  tests; compose the new state and math services into that flow.
+- Phase 7 implements and unit-tests required production math before its telemetry
+  is consumed by later phases. Do not defer numerical correctness to Phase 11 or
+  Phase 13. Phase 11 adds independent NumPy evidence; Phase 13 consolidates coverage.
+- Phase 8 records configuration revisions/settings as well as values so Phase 12
+  can reproduce instruments exactly. Phase 9 reuses manual control/state semantics
+  for deterministic environment/attitude/altimeter scenarios; it adds no second engine.
+- Phase 10 completes the interactive instruments. Phase 5 remains a minimal live
+  dashboard and must not claim completion of the additional instrument suite.
+- Each owning phase adds real test names/results to the existing
+  [testing traceability](TESTING.md), compiles/tests affected components, documents
+  formula domains and unresolved limitations, and updates [progress](../PROGRESS.md).
+  No new feature has been tested by this planning update.
+
 ## Phase 3 execution plan (before implementation)
 
 1. Inspect requirements, progress, architecture, roadmap, sensor contracts, queue, CLI and tests; identify the phase mismatch.

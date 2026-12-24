@@ -575,3 +575,127 @@ Do not report a feature as completed unless its implementation has been verified
 
 If compilation or testing cannot be performed, explicitly report that limitation.
 
+## 20. Additional Synthetic Aviation Instrumentation and Environment
+
+Status: requirements and design only (2026-12-24); not implemented or verified.
+These requirements extend Sections 3-8 and 10-14 within the existing phased project.
+Preserve the completed sensor simulation, acquisition system, OOP interfaces, and
+automated tests. Do not restart or renumber the development phases. All calculations
+and instruments use synthetic telemetry and offline data; no operational navigation,
+aircraft control, hardware integration, or high-fidelity flight dynamics is required.
+
+### 20.1 Aircraft attitude (ATT-01)
+
+Support pitch, roll (bank angle), yaw, aircraft heading, vertical speed, and ground
+track as distinct, explicitly named channels. Roll and bank are two names for one
+quantity, not duplicate sensors. Document angle signs, reference frames, wrap rules,
+and heading reference. Yaw is an orientation angle; heading is the direction of the
+aircraft nose; ground track is the direction of horizontal ground velocity.
+
+Provide configurable synthetic attitude targets, time histories, rates, noise, and
+faults through existing profile/sensor/scenario mechanisms. Vertical speed is positive
+upward and refers to simulated physical altitude, independent of altimeter setting.
+Invalid or missing attitude must propagate quality flags to dependent instruments.
+
+### 20.2 Atmospheric conditions (ENV-01)
+
+Support wind direction in degrees (meteorological direction **from** which it blows),
+wind speed in knots, configurable deterministic gust magnitude/direction/time history,
+outside air temperature, local static atmospheric pressure, and relative humidity.
+Distinguish mean wind from instantaneous gust-adjusted wind. Wind and headings use
+the same documented true-north reference in the initial simplified model.
+
+Provide an International Standard Atmosphere (ISA) preset, with sea-level pressure
+101325 Pa (1013.25 hPa), temperature 288.15 K (15 degrees C), a documented lapse
+rate and model altitude range, dry air, and zero wind/gusts. Zero wind and humidity
+are explicit scenario defaults, not quantities prescribed by ISA. Allow nonstandard
+temperature, pressure, humidity, wind, and gust settings with validated units/ranges.
+Keep the local pressure sample, atmospheric profile reference pressure, and selected
+altimeter setting distinct. Use an explicit precedence rule for prescribed local
+conditions versus atmosphere-derived conditions; never silently overwrite either.
+
+### 20.3 Adjustable altimeter (ALT-01, ALT-02)
+
+- ALT-01: Provide an interactive 2D simulated altimeter with editable pressure
+  settings in inHg and hPa. Support exact 0.01 inHg control steps, including 29.92,
+  29.95, and 30.05 inHg; use an integer step representation or equivalent decimal
+  handling to prevent accumulated binary floating-point step errors. Document hPa
+  entry resolution, conversion/rounding, and configurable supported setting range.
+- ALT-02: Display separately labeled indicated altitude, pressure altitude, density
+  altitude, and simulated actual altitude, with units and validity. Actual altitude is
+  the scenario's physical altitude above the defined mean-sea-level datum. Indicated
+  altitude uses local static pressure and the user-selected setting; pressure altitude
+  uses the exact ISA reference 101325 Pa; density altitude uses local pressure,
+  temperature, and documented humidity treatment. 29.92 inHg is a rounded standard
+  display setting, not an exact replacement for 101325 Pa in calculations.
+
+Changing the setting must change only the indicated altitude and setting-dependent
+display state. It must not change physical altitude, local atmospheric conditions,
+pressure altitude, density altitude, or physical vertical speed. Preserve local
+conditions and the applied setting separately in telemetry and recorded events.
+The GUI sends a setting command and displays acknowledged backend state; it must
+not modify scenario altitude to make the instrument agree with a desired reading.
+
+### 20.4 Air data (AIR-01)
+
+Support indicated airspeed (IAS), true airspeed (TAS), groundspeed, signed headwind
+and tailwind components, signed crosswind components, and ground track. State the
+axes and signs: a positive headwind component opposes heading, a tailwind is its
+negative, and positive crosswind blows toward the aircraft's right. Display labels
+must make negative components understandable rather than treating them as invalid.
+
+Use vector addition of synthetic air-relative velocity and instantaneous wind to
+derive ground velocity; heading and track must be able to differ. Distinguish
+horizontal groundspeed from total 3D airspeed. Define how pitch and the configured
+air-relative velocity relate; do not infer flight-path angle from pitch without an
+explicit simplifying assumption. For the initial low-speed ideal instrument model,
+document the IAS/TAS density correction, assumed zero instrument/position error,
+and exclusion of compressibility. Do not treat IAS, TAS, and groundspeed as synonyms.
+Track is unavailable below a documented near-zero horizontal ground-speed threshold.
+
+### 20.5 Mathematics and verification (MATH-AVI-01)
+
+Implement shared production calculations in C++20 using Eigen for rotations,
+vectors, projections, and wind components, plus atmospheric and air-data functions.
+Use NumPy for independent offline reference calculations, not a second live GUI
+calculation engine. Document formulas, constants, input/output units, coordinate
+frames, valid ranges, numerical tolerances, assumptions, and failure behavior as
+specified in the [architecture](docs/ARCHITECTURE.md#aviation-mathematical-design).
+
+Required acceptance cases include angle wrapping and rotation invariants; cardinal,
+head/tail/cross and calm winds; deterministic gusts; zero ground velocity; ISA
+reference values and humidity limits; altitude/density inverse consistency; invalid
+or missing inputs; and exact pressure-setting steps and conversions. At fixed
+physical altitude and atmosphere, increasing the setting from 29.92 to 29.95 to
+30.05 inHg must increase indicated altitude and leave all ALT-02 invariants unchanged.
+Numeric tolerances and independent reference fixtures must be approved by tests
+before any calculation is described as verified. Preserve existing regression tests.
+
+### 20.6 Interactive 2D instruments (INST-01)
+
+Provide a backend-driven artificial horizon, heading indicator, adjustable altimeter,
+airspeed indicator, vertical speed indicator, turn coordinator, and engine instruments.
+Show reference units/ranges, invalid/stale state, and applicable profile channels.
+Use existing engine channels and sensor abstractions. The turn coordinator uses
+documented synthetic turn-rate and slip/skid inputs; do not assume roll alone proves
+a coordinated turn. Instrument presentation may be simplified and must be labeled
+accordingly. All offered controls must work; no fabricated readings or fake controls.
+
+### 20.7 Integration and phased delivery (TEL-AVI-01, DATA-AVI-01)
+
+- TEL-AVI-01: Phase 4 versioned communication schemas must accommodate future
+  attitude, atmosphere, air data, derived altitudes, altimeter setting, turn-rate,
+  and slip/skid telemetry. Define channel semantics, units, frames, quality,
+  provenance, simulation timestamps, correlation, configuration revision, and
+  capability/version negotiation. Reserve validated command/configuration contracts
+  for future environment, attitude, and pressure-setting controls. Unsupported
+  features must be explicitly rejected until their owning phase is implemented.
+- DATA-AVI-01: Recording, replay, analysis, V&V, and reports must preserve physical
+  state, atmospheric inputs, derived values, model/version/seed provenance, and
+  applied setting changes at their simulation times. Replay must reproduce the
+  recorded instrument state without regeneration or applying today's pressure setting.
+
+Phase ownership and proposed test references are in the
+[existing roadmap](docs/ROADMAP.md#aviation-extension-allocation-planned).
+This documentation update authorizes no source implementation, commit, or merge.
+

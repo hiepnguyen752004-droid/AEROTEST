@@ -9,6 +9,48 @@ no commit, branch change or merge was performed.
 Phase 3 - Data Acquisition System (complete).
 Phase 4 communication and Phase 5 first dashboard remain future tasks.
 
+## Aviation instrumentation requirements extension (2026-12-24)
+
+Documentation-only planning update; no development phase was implemented or completed.
+Read the requirements, progress, roadmap and architecture, and inspected the existing
+acquisition source and testing documentation before updating the plan.
+
+- Extended [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment)
+  with ATT-01, ENV-01, ALT-01/02, AIR-01, MATH-AVI-01, INST-01,
+  TEL-AVI-01 and DATA-AVI-01: attitude, atmosphere, adjustable altimetry, air data,
+  shared mathematics, 2D instruments and downstream data requirements.
+- Added explicit separation of scenario physical altitude, local atmosphere and
+  selected pressure setting; required 0.01 inHg steps, inHg/hPa controls and four
+  altitude displays. Pressure-setting changes must leave physical state, pressure/
+  density altitudes and physical vertical speed unchanged.
+- Extended [ARCHITECTURE.md](docs/ARCHITECTURE.md#aviation-extension-integration-planned)
+  with existing module ownership, versioned future telemetry/command contracts,
+  frame/quality/revision semantics, recording/replay behavior, and bounded synthetic
+  formulas for attitude, wind, IAS/TAS, ISA pressure/altitudes and moist-air density.
+- Added the [roadmap allocation matrix](docs/ROADMAP.md#aviation-extension-allocation-planned):
+  Phase 4 schema capacity; Phase 6 configuration; Phase 7 runtime synthetic state,
+  production calculations and controls; Phase 8 recording; Phase 9 automation;
+  Phase 10 full instrument UI; Phase 11 independent NumPy checks; Phase 12 replay;
+  Phase 13 V&V; Phase 14 reports. Phase 5 remains the minimal first dashboard.
+- Existing phase numbering and completion history are retained; sensor simulation,
+  acquisition/OOP design and automated tests remain the foundation. No source,
+  configuration, test, dependency or build-system changes were made. No commit or
+  merge was performed.
+
+Verification for this update is limited to documentation review, relative-link/
+allocation consistency and Git whitespace/scope checks. No build or automated runtime
+tests were run for this documentation-only change. Proposed test references are
+plans, not executed evidence. None of the additional capabilities is implemented or
+verified. Current implementation status remains Phases 1-3 complete.
+
+Known planned limitations: synthetic offline use only, no flight-control/navigation
+or aerodynamic dynamics, initial ISA troposphere range and simplified low-speed
+airspeed/altimeter model, restricted moist-air temperature range, Euler singularities,
+and explicit unavailable results outside supported domains. Exact test tolerances,
+profile pressure ranges, near-zero track threshold and sample alignment limits remain
+implementation decisions to document and test in their owning phases. Phase 4 remains
+the next implementation task and requires separate authorization.
+
 ## Acquisition build correction (2026-12-22)
 
 - Investigated the reported line-1 issue in `backend/src/acquisition.cpp`;
