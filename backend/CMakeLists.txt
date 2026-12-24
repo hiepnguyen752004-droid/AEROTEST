@@ -1,7 +1,7 @@
 find_package(Threads REQUIRED)
 add_library(aerotest_core STATIC src/application.cpp src/measurement.cpp
     src/sensor.cpp src/measurement_math.cpp src/profile.cpp src/acquisition.cpp
-    src/simulation_cli.cpp)
+    src/simulation_cli.cpp src/measurement_validator.cpp)
 target_include_directories(aerotest_core PUBLIC include)
 target_compile_features(aerotest_core PUBLIC cxx_std_20)
 target_link_libraries(aerotest_core PUBLIC Eigen3::Eigen

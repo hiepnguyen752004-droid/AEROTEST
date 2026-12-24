@@ -6,6 +6,27 @@ Phase 2 adds executable synthetic sensor, configuration, math and acquisition te
 its architecture/formulas are in [SENSOR_SIMULATION.md](SENSOR_SIMULATION.md).
 Observed run results belong in [PROGRESS.md](../PROGRESS.md).
 
+## Phase 3 DAQ requirement mapping
+
+The [DAQ guide](DAQ.md) documents implemented classes, concurrency, timing and
+counter definitions. Existing Phase 1/2 tests remain in the regression suite.
+
+| ID | Requirement | Test reference | Acceptance criterion |
+| --- | --- | --- | --- |
+| DAQ-01 | Configurable mixed sensor sampling, timestamps and sequences | Simulation.*; Acquisition.ConcurrentHandoffMatchesSynchronousSimulationWithoutLoss; Daq.ExplicitStartPauseBarrierResumeAndMixedRateBatches | Exact mixed-rate schedule and sequence order; bounded batches; Phase 2 seeded output preserved |
+| DAQ-02 | Thread-safe bounded handoff and overflow | MeasurementQueue.*; Daq.RejectNewestIsBoundedAndDropsAreNotMissingSensorSamples | 2,000 distinct records from four concurrent producers; capacity enforced; reject-newest counts exact and separate from missing data |
+| DAQ-03 | Lifecycle and graceful shutdown | Acquisition.StopAndDestructorJoinEvenWithoutAConsumer; Daq.ExplicitStartPauseBarrierResumeAndMixedRateBatches; Daq.StopWhilePausedOrPacingAndDestroyReadyInstance | Invalid transitions rejected; pause barrier freezes counters/time; blocked/paused/paced workers stop and join without consumers |
+| DAQ-04 | Optional steady-clock pacing and actual rate | Daq.PacedSamplingExcludesPauseAndWaitsForSessionEndpoint | Exact scheduled records; active duration >= configured endpoint; paused duration frozen; aggregate rate equals total/active duration |
+| DAQ-05 | Missing slots, gaps and duplicate/replayed sequences | MeasurementValidator.MissingSlotsSequenceGapsAndReplayDoNotDoubleCount; Daq.MissingAndInvalidFaultsRetainProvenanceAndExactStatistics | Zero-origin gaps and replay detected; explicit missing slots not double counted; exact fault statistics |
+| DAQ-06 | Timestamps, identity, units, values and validity | MeasurementValidator.* | Reject negative/repeated/backward/off-grid time, wrong metadata/types, absent valid values and scalar/vector NaN/infinity; retain source quality and fault provenance |
+| DAQ-07 | RAII, wakeups and bounded memory | MeasurementQueue.StopTokenReleasesFullProducerWithoutClosingOrDropping; MeasurementQueue.CloseReleasesWaitingConsumerAndProducer; Acquisition.*; Daq.* | Stop/pause interrupts waits, accepted records drain, queue high-watermark <= capacity; no busy waiting in implementation |
+
+Use the focused GoogleTest filter in [DAQ.md](DAQ.md) or the complete CTest presets
+below. Concurrency test success is functional evidence; no race detector or
+long-duration benchmark has been run. The first new vector/GPS validator test used
+a GPS fixture with a nonzero slope and failed; correcting the fixture restores the
+existing sensor configuration contract. Final post-correction results are in progress.
+
 ## Commands
 
 Run from the repository root using the existing Visual Studio installation:

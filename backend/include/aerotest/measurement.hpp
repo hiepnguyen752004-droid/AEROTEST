@@ -16,6 +16,21 @@ enum class Validity { valid, missing, invalid };
 enum class InjectedFault { none, missing, invalid };
 using MeasurementValue = std::variant<double, Eigen::Vector3d, bool>;
 
+// Observed findings are independent of source validity and injected faults.
+struct ValidationFindings {
+    bool duplicate_sequence{};  // Replay/non-increasing global sequence.
+    bool invalid_timestamp{};
+    bool non_finite{};
+    bool unknown_sensor{};
+    bool invalid_metadata{};
+    bool invalid_payload{};
+    std::uint64_t missing_before{};
+    bool invalid() const noexcept {
+        return duplicate_sequence || invalid_timestamp || non_finite ||
+               unknown_sensor || invalid_metadata || invalid_payload;
+    }
+};
+
 struct ChannelMetadata {
     std::string sensor_id;
     std::string name;
@@ -31,6 +46,8 @@ struct Measurement {
     std::optional<MeasurementValue> value;
     Validity validity{Validity::valid};
     InjectedFault injected_fault{InjectedFault::none};
+    ValidationFindings findings;
+    std::optional<Validity> source_validity; // Captured before DAQ validation changes effective validity.
 };
 
 std::string_view canonical_unit(SensorKind kind);

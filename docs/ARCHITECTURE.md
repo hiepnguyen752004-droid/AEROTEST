@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; Phases 1 and 2 are implemented. Later components remain planned.
+Status: full-system design; Phases 1 through 3 are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -60,7 +60,9 @@ as simulated sensors. Keep entry points limited to argument parsing and lifecycl
 Do not duplicate production mathematics in the frontend; independent NumPy calculations
 serve offline validation and analysis.
 
-## Runtime lifecycle and threading (planned)
+Phase 3 extends the existing acquisition coordinator with lifecycle controls, optional pacing, validation and statistics. Its implemented producer-consumer boundary and synchronization are documented in [DAQ.md](DAQ.md). Communication and GUI integration remain future work.
+
+## Runtime lifecycle and threading (planned integration)
 
 1. Python loads settings and starts its event loop; backend is independently launched.
 2. Backend validates profile/scenario data, binds exclusively to `127.0.0.1`, and
@@ -81,14 +83,14 @@ changes wall-clock pacing (0.5, 1, 2, 5, 10 times), never sample values or simul
 timestamps. Reproducibility records seed, schema, scenario, profile, and software
 versions; thread scheduling must not change the PRNG draw order.
 
-## Message contract proposal (Phase 3 implementation)
+## Message contract proposal (Phase 4 implementation)
 
 One UTF-8 JSON object per line; protocol version starts at 1. Initial maximum frame
 size: 1 MiB, configurable downward. Reject oversized frames before unbounded allocation.
 Envelope fields: `schema_version`, `type`, `message_id`, `session_id` (nullable before
 start), `sent_at_utc` (ISO 8601 UTC), and `payload`. Commands also carry `request_id`;
 acknowledgments and errors echo it. Never serialize NaN or infinity: use null with
-an explicit quality/error flag. Define JSON schemas and framing tests in Phase 3.
+an explicit quality/error flag. Define JSON schemas and framing tests in Phase 4.
 
 Planned message types: hello/status, telemetry_batch, command, acknowledgment,
 error, warning, session_event. Commands cover profile/scenario/sensor configuration,
@@ -136,7 +138,7 @@ The remaining formulas below are design requirements for later mathematical proc
   requests population statistics. Comparisons use absolute and relative tolerances.
 
 Phase 2 tests known Eigen vector/matrix references and reproducible sensor fixtures.
-Calibration datasets and independent NumPy validation remain Phase 9 work. Phase 1
+Calibration datasets and independent NumPy validation remain Phase 11 work. Phase 1
 checks only dependency availability and initialization.
 
 ## Repository structure

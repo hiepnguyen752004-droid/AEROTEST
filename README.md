@@ -4,9 +4,11 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 and 2. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 3. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
-basic Eigen vector/matrix operations. The Python application retains its independent
+basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
+steady-clock pacing, validation findings, bounded overflow policies, batch consumption
+and acquisition statistics by extending the existing DAQ classes. The Python application retains its independent
 initialization window. Dashboard, communication, database, replay and report generation
 remain planned. See [PROGRESS.md](PROGRESS.md) for actual
 verification results and remaining work. No screenshots have been captured yet.
@@ -18,13 +20,14 @@ verification results and remaining work. No screenshots have been captured yet.
 - [Dependency versions, compatibility, and management](docs/DEPENDENCIES.md)
 - [Testing procedure and initial requirements traceability](docs/TESTING.md)
 - [Sensor architecture, file purposes, profile contract, formulas and limitations](docs/SENSOR_SIMULATION.md)
+- [DAQ producer-consumer diagram, classes, concurrency, lifecycle API, counters and testing](docs/DAQ.md)
 
 The architecture uses a C++ acquisition/processing backend, localhost JSON messages,
 an asynchronous PySide6 frontend, a Python SQLite recording worker, and independent
 NumPy/Pandas offline analysis. Eigen provides backend linear algebra; GoogleTest and
 Pytest provide tests. Mathematical formulas, SI units, timestamp conventions, and
 planned schema boundaries are documented in the architecture. Phase 2 implements
-only the synthetic acquisition foundation and basic mathematics.
+the synthetic acquisition foundation and basic mathematics; Phase 3 extends DAQ.
 
 ## Existing Windows prerequisites
 
@@ -119,7 +122,7 @@ creates the window, processes Qt events, and exits automatically:
 ```
 
 The installed console entry point `.\.venv\Scripts\aerotest.exe` is also available.
-The backend and frontend remain independent processes in Phase 2;
+The backend and frontend remain independent processes through Phase 3;
 starting one does not establish a connection to the other.
 
 The sensor CLI emits one local JSON diagnostic record per scheduled measurement

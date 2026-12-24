@@ -1,12 +1,129 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 and 2 are implemented and verified on Windows x64.
-Phase 2 work is on `feature/phase-2`, uncommitted for review; no merge performed.
+Phases 1 through 3 are implemented and verified on Windows x64.
+Phase 3 changes remain uncommitted on the existing `feature/phase-2` branch;
+no commit, branch change or merge was performed.
 
 ## Current Phase
-Phase 2 - Synthetic acquisition foundation (complete).
-Phase 3 local communication and first dashboard remains the next authorized task.
+Phase 3 - Data Acquisition System (complete).
+Phase 4 communication and Phase 5 first dashboard remain future tasks.
+
+## Acquisition build correction (2026-12-22)
+
+- Investigated the reported line-1 issue in `backend/src/acquisition.cpp`;
+  the Problems API exposed no current diagnostic, so the original message remains
+  unverified. Restored the standard `aerotest/acquisition.hpp` include; CMake supplies
+  the public include directory.
+- Removed a regenerated default active-file `cl.exe` task lacking project include
+  paths and C++20 flags; restored the existing CMake Debug build as default.
+  Use Ctrl+Shift+B to build the complete project.
+- Debug compilation/linking and all 45 CTest checks passed. Source/task editor
+  diagnostics are empty. The task API returned `No invocation context`; executed
+  the saved build command directly with approved Windows SDK metadata access.
+  Interactive task UI behavior remains unverified.
+
+## Phase 3 implementation and verification (2026-12-22)
+
+Inspected requirements, progress, roadmap, architecture, existing sensor/profile/
+measurement/acquisition code, CLI, CMake configuration, editor tasks and tests before
+implementation. The old roadmap's Phase 3 was communication and first dashboard,
+which did **not** match this request. Updated the roadmap to follow the explicit
+user scope: Phase 3 DAQ, Phase 4 communication, Phase 5 first dashboard; later phases
+shift by two. No communication, dashboard or Python feature code was added.
+
+Implemented by extending the existing architecture:
+
+- Existing `Acquisition` is the DAQ manager; explicit options/start API plus compatible
+  auto-start constructor, running/paused/completed/stopped/failed state, acknowledged
+  pause barrier, resume, idempotent stop, batch consumption and RAII joining.
+- Reused `Simulation`, `ISimulatedSensor`, `SyntheticSensor`, profile intervals and
+  seeded random streams. No replacement or duplicate sensor classes were created.
+- Optional steady-clock 1x pacing, pause-excluded active time, unchanged integer
+  simulation timestamps/global sequences, lossless blocking or reject-newest overflow.
+- Extended `MeasurementQueue` with stop-token-aware condition-variable waits,
+  current size/capacity and overflow-drop accounting. Pause retains a blocked pending
+  record; stop wakes paused/paced/full-buffer workers without requiring a consumer.
+- New `MeasurementValidator` detects zero-origin sequence gaps, duplicate/replayed
+  sequences, negative/backward/repeated/off-grid timestamps, unknown sensor IDs,
+  wrong metadata/units/types, absent valid payloads and nonfinite scalar/vector values.
+- New `ValidationFindings` plus captured source validity preserve observed quality
+  separately from injected fault provenance and effective measurement validity.
+- Statistics include total/valid/invalid/missing/duplicates/dropped, queue utilization,
+  active duration, aggregate observed sampling frequency and latest simulation time.
+  CLI stderr now includes these acquisition totals and timing/rate data.
+- Producer-consumer diagram, every class/value type, ownership, synchronization,
+  formulas/counter definitions, lifecycle API/run/test examples and limitations are
+  documented in [DAQ.md](docs/DAQ.md); requirement mapping DAQ-01 through DAQ-07 is
+  in [TESTING.md](docs/TESTING.md).
+
+Files created:
+- [measurement_validator.hpp](backend/include/aerotest/measurement_validator.hpp)
+- [measurement_validator.cpp](backend/src/measurement_validator.cpp)
+- [DAQ.md](docs/DAQ.md)
+
+Files modified:
+- [acquisition.hpp](backend/include/aerotest/acquisition.hpp),
+  [acquisition.cpp](backend/src/acquisition.cpp),
+  [measurement.hpp](backend/include/aerotest/measurement.hpp)
+- [simulation_cli.cpp](backend/src/simulation_cli.cpp),
+  [acquisition_test.cpp](backend/tests/acquisition_test.cpp),
+  [backend/CMakeLists.txt](backend/CMakeLists.txt)
+- [README.md](README.md), [PROGRESS.md](PROGRESS.md),
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md),
+  [TESTING.md](docs/TESTING.md)
+
+Verification actually executed:
+
+| Check | Result |
+| --- | --- |
+| CMake regeneration/configure, existing cached dependencies | Passed with MSVC/Windows SDK after approved SDK metadata access |
+| Debug compile and link | Passed for core, CLI and GoogleTest executable; no compiler warnings reported |
+| Debug CTest | 45/45 passed: 42 GoogleTests and 3 executable checks, including all 34 previous CTest checks |
+| Release compile/link and CTest | Passed; 45/45 checks passed; no compiler warnings reported |
+| Python regression tests | 9/9 passed with existing venv CPython 3.14.2 |
+| Python syntax and dependencies | compileall exit 0; pip check reports no broken requirements |
+| Actual Debug CLI, 1000 simulated ms, capacity 16 | 84 JSON records; total/valid/accepted/consumed=84; invalid/missing/dropped/rejected=0; high-watermark=16; actual Hz and active duration reported |
+| Editor diagnostics | Problems API reports no errors |
+| Git review | Whitespace check passed; existing branch retained, no commit or merge |
+
+Eleven new GoogleTests cover concurrent queue producers/consumer, interruptible
+backpressure, lifecycle/barrier/batches, exact overflow accounting, missing/invalid
+fault statistics, pacing, paused/paced/destructor shutdown, sequence gaps/replay,
+timestamp rules and scalar/vector/status validation. The initial run passed 44/45;
+one new GPS fixture retained a nonzero slope and violated the existing sensor
+contract. Corrected the fixture; both final configurations pass all 45 checks.
+
+The VS Code task API returned `No invocation context`, so the saved build command
+was executed directly. Initial sandbox execution could not read SDK metadata or
+the venv base interpreter; approved direct execution resolved both. Python tooling
+added an editor environment setting as a side effect; that unrelated change was
+reverted, leaving no editor settings modifications.
+
+Known limitations / remaining work:
+
+- Lifecycle has one controlling owner; consumers and statistics are synchronized.
+  Each manager handles one session; new profiles/rates/seeds require a new instance.
+  Lossless `finish()` requires concurrent/drained consumption; ready/paused finish
+  is rejected. Stop/destruction require no consumer and preserve accepted records.
+- Actual Hz is aggregate collected slots per active wall-clock second, including
+  invalid/overflow slots; offline mode therefore reports throughput. Pacing uses
+  ordinary OS scheduling, catches up late slots and provides no real-time guarantee.
+- Duplicate detection rejects all non-increasing sequences, including reordered
+  unseen records, under the ordered-stream contract. Trailing loss cannot be inferred
+  without an expected endpoint. Missing faults and queue drops are separate counts.
+- Statistics can differ by one in-flight handoff while running; pause/stop/finish
+  settle collection counters. No unbounded measurement history is retained.
+- No race detector, long-duration stress benchmark, hardware acquisition,
+  cross-platform verification or injected worker-allocation-failure test was run.
+  No unresolved compilation/test errors remain in the executed configurations.
+- Phase 4 IPC, Phase 5 first dashboard, persistence, scenarios, advanced analysis,
+  replay and reports remain future work. Do not infer their verification from DAQ.
+
+## Historical Phase 2 record
+
+The following Phase 2 entries preserve the earlier roadmap numbering and limitations
+as historical evidence; current scope and limitations are recorded above.
 
 ## Build task correction (2026-12-21)
 

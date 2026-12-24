@@ -55,8 +55,13 @@ int run_sensor_demo(std::span<const std::string_view> arguments,
         }
         acquisition.finish();
         const auto stats = acquisition.statistics();
+        const auto daq = acquisition.acquisition_statistics();
         errors << "Synthetic run complete: accepted=" << stats.accepted << " consumed=" << stats.consumed
-               << " rejected=" << stats.rejected << " high_watermark=" << stats.high_watermark << '\n';
+               << " rejected=" << stats.rejected << " high_watermark=" << stats.high_watermark
+               << " total=" << daq.total << " valid=" << daq.valid << " invalid=" << daq.invalid
+               << " missing=" << daq.missing << " dropped=" << daq.dropped
+               << " active_seconds=" << daq.duration_seconds
+               << " actual_hz=" << daq.actual_sampling_frequency_hz << '\n';
         return 0;
     } catch (const std::invalid_argument& error) {
         errors << "Invalid simulation configuration: " << error.what() << '\n';
