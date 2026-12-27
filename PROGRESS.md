@@ -9,6 +9,20 @@ no commit, branch change, merge or push was performed.
 Phase 5 - First Dashboard (complete).
 Phase 6 aircraft and sensor management remains the next development task.
 
+## Build-task correction (2026-12-27)
+
+- Investigated the reported `Eigen/Core` include error in the measurement math
+  header. Eigen exists in the configured dependency tree and CMake already exports
+  its include path. A generated default `cl.exe build active file` task omitted
+  dependency paths and bypassed the project build.
+- Removed that generated task and restored the existing CMake Debug build as the
+  default. No backend source or dependency changes were needed.
+- Verification: Debug CMake build succeeded; Debug CTest passed 51/51; editor
+  diagnostics reported no errors for the header and task configuration afterward.
+  The task API returned `No invocation context`, so the saved build command ran
+  directly. SDK metadata access required approved execution outside the sandbox.
+  No development phase was added.
+
 ## Phase 5 implementation and verification (2026-12-27)
 
 Inspected the current requirements, progress, roadmap, architecture, Phase 4 client,
