@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; Phases 1 through 4 are implemented. Later components remain planned.
+Status: full-system design; Phases 1 through 5 are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -65,7 +65,13 @@ Phase 3 extends the existing acquisition coordinator with lifecycle controls, op
 Phase 4 composes that coordinator with a Winsock server, bounded outbound queue,
 dedicated DAQ consumer and widget-independent Qt client. Ownership, implemented
 class/sequence diagrams, error behavior and wire contracts are documented in
-[COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md). GUI integration remains Phase 5.
+[COMMUNICATION_PROTOCOL.md](COMMUNICATION_PROTOCOL.md). Phase 5 GUI integration is
+implemented by MainWindow, reusable navigation/status/workspace widgets, a
+widget-independent DashboardController and bounded DashboardModel. The existing
+TelemetryClient receives actual backend telemetry; a 10 Hz timer paints the latest
+state and one selected PyQtGraph channel independently of acquisition rates. See
+[DASHBOARD.md](DASHBOARD.md) for class ownership, stale/held quality, bounded history,
+confirmed controls, high-DPI behavior, startup, tests and visual verification.
 
 ## Runtime lifecycle and threading (planned integration)
 

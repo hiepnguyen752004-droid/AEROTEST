@@ -3,7 +3,8 @@
 Implemented for Windows x64 with C++20/MSVC Winsock and a widget-independent PySide6
 QtNetwork client. Only `127.0.0.1` is used. No dependency downloads or new packages
 are required beyond the existing project setup. This is synthetic instrumentation,
-not aircraft control. Phase 5 dashboard integration remains future work.
+not aircraft control. Phase 5 now integrates the same client into the desktop;
+see [DASHBOARD.md](DASHBOARD.md). The Phase 4 wire contract is unchanged.
 
 ## Files and responsibilities
 
@@ -315,5 +316,5 @@ No race detector, long-duration soak, formal memory proof, exhaustive allocation
 injection, forced Ctrl+C UI automation, non-Windows transport or many-client throughput
 certification was performed. Timing uses ordinary OS scheduling, not real-time guarantees.
 There is no authentication/encryption because this phase is loopback-only synthetic
-IPC; it is not designed for remote deployment. No Phase 5 dashboard, environmental
-model, new aviation sensor producer, database or replay implementation is included.
+IPC; it is not designed for remote deployment. The communication layer itself contains
+no dashboard widgets, environmental model, new aviation producer, database or replay.

@@ -4,16 +4,17 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 through 4. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 5. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
 basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
 steady-clock pacing, validation findings, bounded overflow policies, batch consumption
 and acquisition statistics by extending the existing DAQ classes. Phase 4 adds a
 loopback TCP server, versioned bounded JSON telemetry, lifecycle commands and a
 widget-independent asynchronous Qt client with a headless end-to-end demonstration.
-The Python GUI retains its initialization window. Dashboard, database, replay and report generation
-remain planned. See [PROGRESS.md](PROGRESS.md) for actual
-verification results and remaining work. No screenshots have been captured yet.
+Phase 5 adds the live PySide6 desktop: metadata-driven measurement cards, sensor
+monitoring, bounded PyQtGraph histories, confirmed acquisition controls, statistics
+and events. Database, full flight instruments, replay and report generation remain
+planned. See [PROGRESS.md](PROGRESS.md) for verification results and remaining work.
 
 ## Design and documentation
 
@@ -24,6 +25,7 @@ verification results and remaining work. No screenshots have been captured yet.
 - [Sensor architecture, file purposes, profile contract, formulas and limitations](docs/SENSOR_SIMULATION.md)
 - [DAQ producer-consumer diagram, classes, concurrency, lifecycle API, counters and testing](docs/DAQ.md)
 - [Implemented communication protocol, UML/sequence diagrams, bounds, recovery, commands and demo](docs/COMMUNICATION_PROTOCOL.md)
+- [Live dashboard classes, quality semantics, resource bounds, commands and verification](docs/DASHBOARD.md)
 
 The architecture uses a C++ acquisition/processing backend, localhost JSON messages,
 an asynchronous PySide6 frontend, a Python SQLite recording worker, and independent
@@ -113,7 +115,7 @@ for compilation. Diagnostic investigation details are in [TESTING.md](docs/TESTI
 ## Python application startup
 
 ```powershell
-& .\.venv\Scripts\python.exe -m aerotest
+& .\.venv\Scripts\python.exe -m aerotest --connect --port 45454
 ```
 
 Close the window normally to exit. For an automated visible startup check that
@@ -125,8 +127,11 @@ creates the window, processes Qt events, and exits automatically:
 ```
 
 The installed console entry point `.\.venv\Scripts\aerotest.exe` is also available.
-The initialization GUI remains independent. Run the separate Phase 4 Qt client
-demonstration below to establish a real connection; dashboard wiring is Phase 5.
+The default desktop starts disconnected. `--connect` enables automatic connection
+to the existing loopback server, never automatic acquisition. Click Start after
+the backend confirms readiness. Without a backend, connection failures/retries are
+logged and lifecycle controls remain disabled; Disconnect cancels retries.
+See [dashboard startup and tests](docs/DASHBOARD.md) for complete instructions.
 
 The sensor CLI emits one local JSON diagnostic record per scheduled measurement
 to stdout and acquisition counts to stderr, then exits. Values are explicitly
@@ -136,6 +141,11 @@ status. Engine speed is rad/s; fuel is a fraction. Profile editing, seeds, inter
 noise and faults are documented in [SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION.md).
 
 ## Local telemetry demonstration (Phase 4)
+
+For the Phase 5 graphical desktop, use the same server command below and run
+`python -m aerotest --connect --port 45454` through the explicit project venv instead
+of the headless demonstration. Both clients use the same Phase 4 transport; the
+server supports one controlling client at a time.
 
 In PowerShell terminal 1, from the repository root:
 
@@ -191,8 +201,9 @@ and requirement IDs are in [TESTING.md](docs/TESTING.md).
 
 Synthetic signals are independent constant/linear demonstrations with Gaussian noise
 and missing/invalid faults; no aircraft dynamics or operational control is included.
-SQLite, scenarios, advanced faults, calibration/analysis, recording and functional
-dashboard pages remain later phases. Concurrency tests do not constitute race-detector
+SQLite, scenarios, advanced faults, calibration/analysis, recording and the full
+instrument suite remain later phases. The ten planned navigation modules are labeled
+with their implementation phases. Concurrency tests do not constitute race-detector
 coverage or long-duration performance certification. Exact random transcendental
 results across toolchains are not guaranteed. Session duration/sample and queue
 limits are documented in the sensor guide. No aircraft-use accuracy is claimed.

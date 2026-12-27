@@ -176,3 +176,25 @@ send timeout; it is not a memory profiler or exhaustive load benchmark. Schema f
 syntax and local references are checked separately; no JSON Schema runtime dependency
 has been added. Runtime validators enforce the wire contract. No race-detector,
 allocation-failure or long-duration certification is claimed.
+
+## Phase 5 requirement mapping
+
+The dashboard suite uses pure model tests and isolated QApplication subprocesses,
+preserving existing QCoreApplication communication tests without replacing them.
+Exact commands and behavior are documented in [DASHBOARD.md](DASHBOARD.md).
+
+| ID | Requirement | Actual test / acceptance evidence |
+| --- | --- | --- |
+| GUI-01 | Bounded metadata-driven state, event log, stale/held quality and session reset | test_model_bounds_history_quality_and_session_reset; 1024 points/channel, 500 events, running stale versus paused held, reset clears old values/history |
+| GUI-02 | Missing/invalid/boolean values, sequence observations, history time window | test_model_missing_invalid_gaps_and_history_window; false remains data, invalid values form NaN display gaps, duplicate samples do not extend histories |
+| GUI-03 | Reusable desktop widgets, metadata cards/table, plot selection/manual range/auto scale, planned navigation, resize/high-DPI | test_dashboard_widgets_history_resize_and_high_dpi; isolated 1.5x Qt scale, 960 x 640 resize, vector curves, history control and disabled future modules |
+| GUI-04 | Real backend telemetry and confirmed lifecycle/reconnect | test_dashboard_actual_backend_controls_and_reconnect; native backend plus actual MainWindow, queued versus confirmed controls, pause/resume/stop, stream-drained restart guard, reconnect clears session history and disconnect marks retained values stale |
+| GUI-05 | Backend absence, nonblocking Qt and graceful shutdown | test_dashboard_unavailable_backend_is_responsive; retries/errors, disabled lifecycle controls, Disconnect cancels retry, event-loop ticks and window closure stops timers |
+
+Existing tests remain unchanged. The acceptance helper treats Qt callback exceptions
+as failures. Native Windows visual acceptance additionally exercised the live GUI
+against the backend and captured live, compact, statistics, event-log and disconnected
+layouts under the ignored build tree. These images are verification outputs, not
+hardcoded application data or committed design assets. Executed results/limitations
+are in [PROGRESS.md](../PROGRESS.md). No high-channel-count performance, multi-monitor
+DPI transition, long-duration GUI soak or OS-level mouse-gesture certification is claimed.

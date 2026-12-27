@@ -1,13 +1,124 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 through 4 are implemented and verified on Windows x64.
-Phase 4 changes remain uncommitted on the existing branch;
+Phases 1 through 5 are implemented and verified on Windows x64.
+Phase 5 changes remain uncommitted on the existing branch;
 no commit, branch change, merge or push was performed.
 
 ## Current Phase
-Phase 4 - Local Communication and Telemetry Integration (complete).
-Phase 5 first dashboard remains the next development task.
+Phase 5 - First Dashboard (complete).
+Phase 6 aircraft and sensor management remains the next development task.
+
+## Phase 5 implementation and verification (2026-12-27)
+
+Inspected the current requirements, progress, roadmap, architecture, Phase 4 client,
+protocol, backend lifecycle, existing GUI/startup and regression tests before changes.
+Implemented only the authorized live desktop scope. No C++ source, measurement
+structure, sensor, production mathematics, protocol/schema or backend behavior changed.
+
+Implemented:
+
+- MainWindow with reusable Navigation, WorkstationStatusBar and DashboardWorkspace,
+  dark navy/charcoal theme, Qt layouts/scrolling/splitters, screen-aware initial size,
+  960 x 640 logical minimum and Qt 6 high-DPI behavior. Original InitializationWindow
+  import remains a compatibility alias; existing CLI/smoke/version paths remain valid.
+- Metadata-generated measurement cards and sensor table displaying actual values,
+  units, identifiers, exact simulation nanoseconds, configured sampling frequency,
+  validity, source validity and injected faults. No readings are fabricated.
+- Clear awaiting, valid, missing, invalid, stale and held states. Disconnect retains
+  visibly stale last values; session/reconnect resets old histories. Running staleness
+  uses max(2 seconds, three configured intervals) and monotonic receipt age.
+- PyQtGraph selected-channel plotting with scalar/boolean/vector support, zoom/pan,
+  Follow live, Auto scale and 10/30/60/120-second history controls. Histories are capped
+  at 1024 points/channel, 256 channels and three persistent selected-channel curves.
+  Missing/invalid samples form NaN gaps only in local plot arrays. Widgets render at
+  10 Hz independently of acquisition; reception only updates bounded model state.
+- Existing Phase 4 client integration via a widget-independent DashboardController
+  and pure DashboardModel. Working Connect/Disconnect/Start/Pause/Resume/Stop controls
+  follow backend ACK/status/capabilities and remain disabled during pending requests.
+  Start after Stop waits for stream-drained status. No implicit acquisition start.
+- Available backend acquisition/queue statistics polled asynchronously once per
+  second; actual client RX/queued-TX bytes and validated/queued frame counters,
+  sequence observations and pending-request count. TX counters do not imply delivery.
+- Bounded last-500 UTC events for connections, commands, confirmed acquisition
+  transitions, quality/staleness and errors. Future navigation modules are disabled
+  and explicitly labeled with roadmap phases; no fake working pages were added.
+- Documented two-process PowerShell startup, optional --connect/--port desktop
+  arguments, backend-unavailable retries/cancellation and graceful closure. Desktop
+  shutdown stops timers/client; it does not own or terminate the independent server.
+
+Architecture and file inventory:
+
+- Created [dashboard_model.py](frontend/aerotest/dashboard_model.py) (bounded pure
+  state), [dashboard_controller.py](frontend/aerotest/dashboard_controller.py) (Qt
+  signal/command adapter), [dashboard_widgets.py](frontend/aerotest/dashboard_widgets.py)
+  (reusable navigation/status/workspace/cards/plot).
+- Modified [gui.py](frontend/aerotest/gui.py) (functional main window),
+  [app.py](frontend/aerotest/app.py) (desktop startup options/lifecycle), and
+  [telemetry_client.py](frontend/aerotest/telemetry_client.py) (four communication
+  counters; transport remains widget-independent).
+- Created [test_dashboard.py](frontend/tests/test_dashboard.py) and
+  [dashboard_checks.py](frontend/tests/dashboard_checks.py), isolating QApplication
+  checks from the existing QCoreApplication tests and failing on Qt callback exceptions.
+- Created [DASHBOARD.md](docs/DASHBOARD.md) with class/data flow, quality/math semantics,
+  concurrency, limits, phase boundaries and exact commands. Updated [README.md](README.md),
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md),
+  [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md),
+  [TESTING.md](docs/TESTING.md) and this progress log.
+
+Verification actually executed with existing Windows x64 MSVC/CMake and CPython
+3.14.2 venv (no packages or compiler installed/upgraded):
+
+| Check | Result |
+| --- | --- |
+| Debug backend compilation/link | Passed using existing CMake preset; no source changes or compiler warnings |
+| Release backend compilation/link | Passed using existing preset; no source changes or compiler warnings |
+| Debug CTest | 51/51 passed, all prior checks preserved |
+| Release CTest | 51/51 passed |
+| Full Python suite against Debug | 62/62 passed, including all 57 prior tests and five new dashboard tests |
+| Full Python suite against Release | 62/62 passed |
+| Actual MainWindow/backend integration | Passed on both configurations: catalog/cards, scalar/vector/boolean data, confirmed lifecycle, stable paused samples, statistics, reconnect/new session, stop/drain and stale retained values on disconnect |
+| Qt event responsiveness / unavailable backend | Event-loop tick checks, connection retry/error cancellation and graceful timer shutdown passed |
+| Plot/layout/high-DPI automated checks | Vector curve data, selected channel, manual ranges, auto-scale/history control, future-module labels, 960 x 640 resize and 1.5x Qt scale passed |
+| Native Windows desktop smoke | Visible MainWindow startup/event processing/close exit 0; existing smoke log contract preserved |
+| Native Windows visual acceptance | Full real-backend GUI sequence exit 0; application's own rendered captures inspected at live/default and compact/disconnected sizes, plus statistics/event tabs |
+| Python syntax/dependencies | compileall exit 0; pip check: no broken requirements |
+
+Initial dashboard integration testing found a test clicking a disabled Pause button
+between a statistics notification and its ACK. The test now waits for acknowledged
+control availability; confirmed lifecycle semantics were preserved. Visual review
+found unused Y/Z legend entries on scalar plots and a non-scrolling statistics page
+at compact size; corrected both, removed navigation horizontal overflow, and made
+the status bar a reusable component before final test runs. Added the stream-drained
+restart guard while reviewing Stop/Start ordering. No unresolved executed test errors.
+
+The VS Code task API again returned No invocation context; the saved build command
+ran directly. Initial sandbox builds/interpreter execution failed on installed SDK
+metadata/base-interpreter access; approved execution resolved these environment limits.
+Environment tooling's unrelated editor setting change was reverted. The Windows UI
+helper exposed the correct accessibility tree but captured the foreground editor;
+visual review therefore used QWidget captures from a normal Windows QApplication,
+not a claim of successful helper screenshot capture. Native acceptance captures are
+ignored build outputs, not committed application assets.
+
+Known limitations / remaining work:
+
+- Local Windows single-client synthetic telemetry only; existing Phase 4 transport
+  limitations and stop-on-disconnect behavior remain. No backend auto-launch/ownership
+  was added; documented PowerShell starts the two independent processes.
+- One selected channel per plot, with separate X/Y/Z curves when applicable. Point
+  caps can retain less than the requested time window at high sampling rates;
+  increasing history does not recover pruned points. Events/history are not persistent.
+- Paused/stopped/completed values are held; disconnected values are stale. Statistics
+  are labeled last backend snapshots, not continuously known after disconnect.
+- No long-duration soak, 256-channel load/memory certification, physical multi-monitor
+  DPI-transition test, formal latency guarantee, race detector or OS-level mouse-gesture
+  certification was performed. High-DPI verification used an isolated 1.5x Qt scale.
+- Aircraft/sensor CRUD, manual/automatic scenarios, recording, full 2D instruments,
+  analysis/replay/V&V/report pages and global Settings remain their existing later
+  phases. Stop at Phase 5. No commit, branch change, merge or push performed.
+
+The sections below retain earlier phase records and their historical scope/status.
 
 ## Phase 4 implementation and verification (2026-12-24)
 

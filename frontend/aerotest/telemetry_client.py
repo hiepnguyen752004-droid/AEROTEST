@@ -47,6 +47,8 @@ class TelemetryClient(QObject):
         self._deadline = 0.0
         self._last_received = 0.0
         self._last_heartbeat = 0.0
+        self.bytes_received = self.bytes_queued = 0
+        self.messages_received = self.messages_queued = 0
 
     def _state(self, value: str) -> None:
         self.state = value
@@ -80,6 +82,8 @@ class TelemetryClient(QObject):
             raise ProtocolError("backpressure", "Client outbound buffer full")
         if self.socket.write(data) != len(data):
             raise ProtocolError("connection_failure", "Socket write failed")
+        self.bytes_queued += len(data)
+        self.messages_queued += 1
 
     def _connected(self) -> None:
         self._state("handshaking")
@@ -104,10 +108,13 @@ class TelemetryClient(QObject):
 
     def _read(self) -> None:
         try:
-            for line in self.framer.feed(bytes(self.socket.readAll())):
+            data = bytes(self.socket.readAll())
+            self.bytes_received += len(data)
+            for line in self.framer.feed(data):
                 if self._closed:
                     return
                 message = decode(line)
+                self.messages_received += 1
                 kind = message["type"]
                 if self.state == "handshaking":
                     if kind == "error":

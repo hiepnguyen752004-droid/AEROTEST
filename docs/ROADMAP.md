@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phases 1 through 4 are implemented; Phase 5 first dashboard is the next development task. Phase numbers below establish the development order
+Phases 1 through 5 are implemented; Phase 6 aircraft and sensor management is the next development task. Phase numbers below establish the development order
 for the complete [specification](../PROJECT_REQUIREMENTS.md); later phases require
 a subsequent implementation task. Finish, test, document, and update
 [progress](../PROGRESS.md) before moving to the next phase.
@@ -29,7 +29,7 @@ The 2026-12-22 DAQ request supersedes the former combined Phase 3 communication/
 Added 2026-12-24 for [requirements Section 20](../PROJECT_REQUIREMENTS.md#20-additional-synthetic-aviation-instrumentation-and-environment).
 No phase is restarted, renumbered, or marked complete by this documentation change.
 Phases 1-3 remain the implemented foundation. Phase 4 transport/schema capacity is now
-implemented and verified; Phase 5 is next. Implement only one authorized phase at a
+implemented and verified; Phase 5 now provides the live dashboard, and Phase 6 is next. Implement only one authorized phase at a
 time. The allocations below extend
 the deliverables and acceptance evidence in the existing phase table. All proposed
 test references below are planning identifiers, not existing or executed tests.
@@ -68,6 +68,22 @@ test references below are planning identifiers, not existing or executed tests.
   [testing traceability](TESTING.md), compiles/tests affected components, documents
   formula domains and unresolved limitations, and updates [progress](../PROGRESS.md).
   No new feature has been tested by this planning update.
+
+## Phase 5 first dashboard (2026-12-27)
+
+Implemented the authorized Phase 5 desktop scope: reusable PySide6 shell/navigation/
+status/workspace, metadata-driven cards/table, bounded selected-channel PyQtGraph
+history, lifecycle controls driven by Phase 4 ACK/status, statistics/events, explicit
+future-module labels, unavailable-backend handling and graceful desktop disconnect.
+One-second polling and 10 Hz rendering remain asynchronous. No backend, protocol,
+physical model, persistence or later-page implementation was introduced. Existing
+client changes only expose communication counters.
+
+Native C++ builds/regressions, Python/dashboard regressions, actual GUI/backend
+integration, resize/high-DPI tests and visual inspection evidence are recorded in
+[progress](../PROGRESS.md). Classes, limits and exact launch/test commands are in
+[DASHBOARD.md](DASHBOARD.md). Full instruments remain Phase 10; profile/sensor CRUD
+remains Phase 6. Do not proceed to the next phase without authorization.
 
 ## Phase 4 execution and completion (2026-12-24)
 
