@@ -1,13 +1,135 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 through 5 are implemented and verified on Windows x64.
-Phase 5 changes remain uncommitted on the existing branch;
+Phases 1 through 5, including Phase 5.1 refinement, are implemented and verified on Windows x64.
+Phase 5.1 changes remain uncommitted on the existing branch;
 no commit, branch change, merge or push was performed.
 
 ## Current Phase
-Phase 5 - First Dashboard (complete).
+Phase 5.1 - Dashboard Refinement (complete).
 Phase 6 aircraft and sensor management remains the next development task.
+
+## Phase 5.1 implementation and verification (2026-12-27)
+
+Read the development instructions, requirements, progress, README, roadmap and
+dashboard/sensor/protocol documentation; inspected the existing backend sensor,
+acquisition and communication contracts, frontend components and tests. Reused
+the existing C++20/Python architecture, DAQ, protocol/client, model/controller,
+widgets, dependencies and lifecycle. No Phase 6 work, sensor physics changes,
+atmospheric model, commits, merges or pushes were introduced.
+
+Implemented:
+
+- Central `DisplayUnits` / immutable `DisplaySpec` affine conversion/formatting
+  service keyed by original kind/unit. SI and aviation selectors update cards,
+  tooltips, sensor table and graph labels/data consistently. Quantity-specific
+  precision plus optional 0–6 decimal override; simulation time always seconds
+  with three decimals. Raw samples and bounded histories retain full precision.
+- Separate XYZ lines and smaller vector typography; all-axis or individual graph
+  component selection; decimal axes without automatic SI prefixes; original
+  follow-live, automatic scaling, pan/zoom and bounded history preserved.
+- Reflow on card viewport resizing, removal of old grid slots, wrapping validity/
+  identity labels, multiline sensor rows, separate validity/freshness columns and
+  complete raw metadata tooltips. Compact windows scroll the workspace while
+  preserving graph/table heights. All nine existing channels remain accessible.
+- Lifecycle status explanations for disconnected/connecting/connected/ready/
+  running/paused/completed/stopped/error; updating versus held/stale last values;
+  configured duration and duration-reached completion explanation. Existing
+  backend-confirmed controls and stream-drained restart guard remain authoritative.
+- Optional backwards-compatible catalog `acquisition_duration_ns`, validated in
+  C++, Python and JSON schema. Older backends display unknown duration. No sample
+  values, units, fields, sensor production logic or lifecycle commands changed.
+- Windows batch launcher and small Python owner around the existing server and
+  desktop entry points. Missing venv/executable/profile/dependency guidance,
+  newest built Debug/Release selection, explicit executable/duration/free-port
+  options, bounded readiness wait, exclusive-bind collision reporting and owned
+  graceful shutdown. Opt-in `--managed-stdin 1` pipe EOF reuses server stop/RAII;
+  standalone server startup remains supported. No automatic rebuild/acquisition
+  or takeover/termination of unrelated backend processes.
+- Reviewed and documented all nine independent synthetic profiles, shared clock,
+  per-sensor noise/seeds/faults and vector transforms. UI labels independent
+  demonstrations. Pressure remains raw pressure; airspeed is not relabeled IAS/TAS.
+
+Verification actually executed with the existing MSVC/CMake and Python 3.14.2 venv:
+
+| Check | Result |
+| --- | --- |
+| Release C++ build / CTest | Passed; 52/52 including new optional-duration validation test |
+| Isolated Debug C++ build / CTest | Passed; 52/52 using cached dependencies, no downloads |
+| Full Python regressions, Release | 90/90 passed |
+| Full Python regressions, isolated Debug | 90/90 passed |
+| Final targeted UI / launcher regressions | 33/33 passed after clearing previous-session tooltips and empty-catalog freshness labels |
+| Unit / formatting / switching / XYZ / graph consistency | Nine numeric references, both modes, precision, boolean/null/future-unit fallback, unmodified raw history and actual widgets passed |
+| Lifecycle / stale / held / dynamic / resize / DPI | Passed pure state tests, real backend GUI controls/reconnect, repeated 960×640 / 1380×920 / 1100×740 resizing and 1.5× Qt scale |
+| Launcher / integration | Missing executable/profile/venv, actual desktop startup, free port, duplicate rejection without touching owner, configured duration/natural completion, port reuse and clean shutdown while running passed |
+| Native graphical acceptance | Real Windows QApplication/backend sequence exit 0; SI/aviation, vectors, normal/compact/lower workspace, statistics/events and disconnected captures visually inspected |
+| Native launcher smoke | Real desktop visible/event loop/normal close exit 0; backend ownership cleanup completed |
+| Actual Windows batch launcher | `Start-AeroTest.cmd --port 0 --smoke-test` exit 0; native GUI start/event loop/normal close observed |
+| Python syntax / dependencies / editor | compileall passed; pip check found no broken requirements; Problems API reported no errors |
+
+Final Git whitespace check passed. Created/modified file inventory below includes
+all 23 source, test, launcher, schema and documentation files; build artifacts and
+native inspection images remain ignored build outputs.
+
+The original five dashboard tests passed first. Native captures exposed graph
+text overlap when compact panels compressed; fixed via minimum readable panel
+heights and workspace scrolling. The high-DPI check then caught a long unwrapped
+plot help label forcing horizontal expansion; wrapping it restored the expected
+responsive columns. All final executed regressions pass.
+
+Build/environment details and remaining limits:
+
+- The default Debug executable was locked by an already-running backend (PID
+  51100, port 45454). It was left untouched. Debug was instead configured in
+  `build/phase51` using existing cached source dependencies, compiled and tested.
+  The standard Release executable was updated successfully; launcher default
+  selection uses the newest executable. Close the original Debug session before
+  rebuilding that normal path. Do not treat its old binary as updated by this work.
+- The task API returned No invocation context; underlying CMake commands ran
+  directly. Sandbox base-Python/SDK restrictions required approved execution.
+  The environment tool's unrelated editor settings change was reverted.
+- Computer Use found the target app but activation failed with “foreground window
+  did not report a process id”; the timed harness then closed normally. Visual
+  acceptance used the actual native application's QWidget captures, not a claim
+  of successful helper activation or OS-level mouse/gesture certification.
+- Compact layouts intentionally require vertical workspace/card scrolling and
+  horizontal table scrolling for complete columns. Minimum remains 960×640.
+  SI acceleration stays m/s² in both modes; aviation pressure uses inHg. Precision
+  preferences are session-local. No long-duration soak, 256-channel performance,
+  forced-parent-crash or multi-monitor DPI-transition certification was performed.
+- No unresolved executed test failures remain. Existing Windows/single-client,
+  ephemeral-history and later-phase limitations remain as documented below.
+
+Files created:
+
+- [display_units.py](frontend/aerotest/display_units.py),
+  [launcher.py](frontend/aerotest/launcher.py), [Start-AeroTest.cmd](Start-AeroTest.cmd)
+- [test_display_units.py](frontend/tests/test_display_units.py),
+  [test_launcher.py](frontend/tests/test_launcher.py)
+
+Files modified:
+
+- [dashboard_model.py](frontend/aerotest/dashboard_model.py),
+  [dashboard_controller.py](frontend/aerotest/dashboard_controller.py),
+  [dashboard_widgets.py](frontend/aerotest/dashboard_widgets.py),
+  [gui.py](frontend/aerotest/gui.py), [protocol.py](frontend/aerotest/protocol.py),
+  [dashboard_checks.py](frontend/tests/dashboard_checks.py)
+- [application.cpp](backend/src/application.cpp),
+  [telemetry_server.cpp](backend/src/telemetry_server.cpp),
+  [protocol.cpp](backend/src/protocol.cpp), [protocol_test.cpp](backend/tests/protocol_test.cpp),
+  [communication-v1.schema.json](schemas/communication-v1.schema.json)
+- [README.md](README.md), [PROGRESS.md](PROGRESS.md), [DASHBOARD.md](docs/DASHBOARD.md),
+  [SENSOR_SIMULATION.md](docs/SENSOR_SIMULATION.md), [ROADMAP.md](docs/ROADMAP.md),
+  [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md), [TESTING.md](docs/TESTING.md)
+
+Repeat the isolated Debug checks if the normal executable remains locked:
+
+```powershell
+& 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe' --test-dir build/phase51 -C Debug --output-on-failure
+$env:AEROTEST_BACKEND = (Resolve-Path build/phase51/backend/Debug/aerotest_backend.exe).Path
+& .\.venv\Scripts\python.exe -m pytest -q
+Remove-Item Env:AEROTEST_BACKEND
+```
 
 ## Build-task correction (2026-12-27)
 

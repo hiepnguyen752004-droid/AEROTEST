@@ -41,6 +41,16 @@ bool ready(SOCKET s, bool write, long micros = 20000) {
 }
 std::atomic_bool interrupted{false};
 void interrupt(int) { interrupted.store(true); }
+// Opt-in launcher ownership: anonymous stdin pipe EOF requests the existing stop path.
+// PeekNamedPipe never blocks the server loop. No command protocol is added here.
+bool owner_closed_stdin() {
+    DWORD available{};
+    const auto input = GetStdHandle(STD_INPUT_HANDLE);
+    if (PeekNamedPipe(input,nullptr,0,nullptr,&available,nullptr)) return false;
+    const auto error = GetLastError();
+    if (error == ERROR_BROKEN_PIPE) return true;
+    throw std::runtime_error("Managed server requires a piped stdin handle");
+}
 }
 struct TelemetryServer::Impl {
     AircraftProfile profile;
@@ -86,7 +96,8 @@ struct TelemetryServer::Impl {
             c["interval_ns"] = s.interval.count(); c["seed"] = s.seed;
             channels.push_back(std::move(c));
         }
-        return {{"channels",channels},{"config_revision",0},{"synthetic",true}};
+        return {{"channels",channels},{"config_revision",0},{"synthetic",true},
+            {"acquisition_duration_ns",options.acquisition.duration.count()}};
     }
     void cleanup() {
         consumer.request_stop(); space.notify_all();
@@ -315,6 +326,7 @@ int run_server_demo(std::span<const std::string_view> args, std::ostream& out, s
         if (args.size() < 2 || args.size()%2) throw std::invalid_argument("--serve PROFILE requires option/value pairs");
         ServerOptions options;
         std::int64_t runtime_ms = 0;
+        bool managed_stdin = false;
         std::set<std::string_view> used;
         for (std::size_t i=2;i<args.size();i+=2) {
             std::int64_t value{};
@@ -325,6 +337,7 @@ int run_server_demo(std::span<const std::string_view> args, std::ostream& out, s
             else if (args[i] == "--duration-ms" && value > 0 && value <= 86400000) options.acquisition.duration = std::chrono::milliseconds(value);
             else if (args[i] == "--queue-capacity" && value > 0 && value <= 1000000) options.acquisition.capacity = static_cast<std::size_t>(value);
             else if (args[i] == "--server-ms" && value > 0 && value <= 86400000) runtime_ms = value;
+            else if (args[i] == "--managed-stdin" && value == 1) managed_stdin = true;
             else if (args[i] == "--handshake-timeout-ms" && value > 0 && value <= 60000) options.handshake_timeout = std::chrono::milliseconds(value);
             else if (args[i] == "--idle-timeout-ms" && value > 0 && value <= 60000) options.idle_timeout = std::chrono::milliseconds(value);
             else if (args[i] == "--send-timeout-ms" && value > 0 && value <= 60000) options.send_timeout = std::chrono::milliseconds(value);
@@ -338,7 +351,8 @@ int run_server_demo(std::span<const std::string_view> args, std::ostream& out, s
         out << "Listening on 127.0.0.1:" << server.port() << " (synthetic telemetry v1)" << std::endl;
         const auto started = Clock::now();
         while (!interrupted.load() && server.failure().empty() &&
-            (!runtime_ms || Clock::now()-started < std::chrono::milliseconds(runtime_ms))) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            (!runtime_ms || Clock::now()-started < std::chrono::milliseconds(runtime_ms)) &&
+            (!managed_stdin || !owner_closed_stdin())) std::this_thread::sleep_for(std::chrono::milliseconds(50));
         server.stop(); std::signal(SIGINT,old);
         if (!server.failure().empty()) throw std::runtime_error(server.failure());
         out << "Server stopped gracefully\n";

@@ -1,5 +1,33 @@
 # Phase 2 synthetic acquisition
 
+## Phase 5.1 consistency review (2026-12-27)
+
+Inspected the existing sensor, acquisition and profile implementations. All nine
+channels in [generic_demo.json](../config/profiles/generic_demo.json) are independent
+demonstration signals. They share the event clock, scheduling/session bounds and
+global sequence; each sensor has its own baseline, slope, seed, noise and faults.
+There are **no cross-sensor derived quantities or shared atmospheric conditions**.
+
+| Channel | Existing generation / relationship |
+| --- | --- |
+| Altitude | 1000 + 2t m with 0.5 m Gaussian noise |
+| Airspeed | 50 m/s with 0.2 m/s noise; independent of altitude slope |
+| Engine angular speed | 251.32741228718345 rad/s (2400 RPM) with 0.1 rad/s noise |
+| Temperature | 300 K with 0.1 K noise; no altitude/engine dependence |
+| Pressure | 101325 Pa with 5 Pa noise; no atmosphere/altitude derivation |
+| Fuel fraction | 0.8 − 0.0001t; no engine-flow calculation |
+| Acceleration | [0, 0, 9.80665] m/s² plus 0.01 component noise; not derived from airspeed |
+| Angular rate | [0.01, 0.02, 0.03] rad/s plus 0.001 component noise; no attitude integration |
+| GPS fix status | true baseline; 10% missing / 5% invalid injection probabilities; no position solution |
+
+Here `t` is simulation seconds. Within a vector channel, its configured matrix
+maps components before independent component noise; the example uses identity.
+Display conversion derives an alternate representation, not new sensor physics.
+No profiles, seeds, equations, noise or physical coupling changed in Phase 5.1.
+Civilian atmospheric modeling remains in its designated later development phase.
+The sections below retain the original Phase 2 architecture record; current
+dashboard/display/startup behavior is in [DASHBOARD.md](DASHBOARD.md).
+
 This backend generates synthetic instrumentation only. No aircraft dynamics,
 navigation solution, operational control, hardware input, GUI connection, or
 scenario engine is implemented. The roadmap's Phase 2 includes profile loading and
@@ -88,7 +116,8 @@ scalar/status frames are empty. Reject unknown fields, unsupported versions/kind
 wrong types, malformed arrays, nonfinite parameters, duplicate sensor IDs, invalid
 units/rates/probabilities and empty profiles. Input is limited to 1 MiB and nesting
 depth 16. Runtime profile editing, CRUD, schema-based IPC validation, calibration
-settings and display conversions remain later-phase work.
+settings remain later-phase work. Phase 5.1 now provides presentation conversions
+without changing this profile contract.
 
 | Kind | Canonical unit | Payload |
 | --- | --- | --- |

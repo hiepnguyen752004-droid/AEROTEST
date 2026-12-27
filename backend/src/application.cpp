@@ -26,7 +26,7 @@ int run_application(const std::span<const std::string_view> arguments,
     if (arguments.size() == 1 && arguments.front() == "--help") {
         output << "Usage: aerotest_backend [--help | --version]\n"
                   "       aerotest_backend --simulate PROFILE [--duration-ms N] [--queue-capacity N]\n"
-                  "       aerotest_backend --serve PROFILE [--port N] [--duration-ms N] [--queue-capacity N] [--server-ms N]\n"
+                  "       aerotest_backend --serve PROFILE [--port N] [--duration-ms N] [--queue-capacity N] [--server-ms N] [--managed-stdin 1]\n"
                   "Synthetic acquisition and loopback telemetry; no aircraft control.\n";
         return 0;
     }

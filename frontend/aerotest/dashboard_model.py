@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import math
 import time
+from aerotest.display_units import DisplayUnits
 
 
 @dataclass
@@ -46,6 +47,30 @@ class DashboardModel:
         self.catalog_revision = 0
         self.revision = 0
         self.stale_ids: set[str] = set()
+        self.display = DisplayUnits()
+        self.duration_ns: int | None = None
+        self.last_error = ""
+
+    def status_text(self) -> str:
+        if self.connection != "connected":
+            state = "Disconnected" if self.connection == "disconnected" else "Connecting"
+            values = "last received values" if self.samples else "no measurements received"
+            return f"{state} · {values}" + (f" · Error: {self.last_error}" if self.last_error else "")
+        state = "Error" if self.acquisition == "failed" else "Connected" if self.acquisition == "unknown" else self.acquisition.title()
+        reason = {"running": "measurements updating", "paused": "last values held; simulation clock paused",
+                  "completed": "configured duration reached; last values held",
+                  "stopped": "acquisition stopped; last values held", "ready": "awaiting Start",
+                  "failed": "backend acquisition failed; last values held"}.get(self.acquisition, "synchronizing backend state")
+        duration = self.display.time(self.duration_ns) if self.duration_ns is not None else "unknown (backend did not report)"
+        return f"{state} · {reason} · Duration: {duration}"
+
+    def freshness(self, key: str, now: float | None = None) -> str:
+        quality = self.quality(key, now)
+        if quality == "awaiting data":
+            return "Awaiting data"
+        if quality.startswith("stale"):
+            return "Stale · last received"
+        return "Held · last received" if "held" in quality else "Live · updating"
 
     def event(self, severity: str, detail: str) -> None:
         self.event_number += 1
@@ -137,7 +162,7 @@ class DashboardModel:
         quality = state.sample["validity"]
         if stale:
             return f"stale · {quality}"
-        return f"{quality} · held" if self.acquisition in ("paused", "stopped", "completed") else quality
+        return f"{quality} · held" if self.acquisition in ("paused", "stopped", "completed", "failed") else quality
 
     def update_staleness(self, now: float | None = None) -> None:
         stale = {key for key in self.channels if self.quality(key, now).startswith("stale")}

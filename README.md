@@ -4,7 +4,7 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 through 5. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 5, including Phase 5.1 refinement. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
 basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
 steady-clock pacing, validation findings, bounded overflow policies, batch consumption
@@ -13,7 +13,9 @@ loopback TCP server, versioned bounded JSON telemetry, lifecycle commands and a
 widget-independent asynchronous Qt client with a headless end-to-end demonstration.
 Phase 5 adds the live PySide6 desktop: metadata-driven measurement cards, sensor
 monitoring, bounded PyQtGraph histories, confirmed acquisition controls, statistics
-and events. Database, full flight instruments, replay and report generation remain
+and events. Phase 5.1 adds centralized SI/aviation display units and precision,
+XYZ/component plots, separate validity/freshness, duration explanations, responsive
+scrolling and an owned Windows launcher. Database, full flight instruments, replay and report generation remain
 planned. See [PROGRESS.md](PROGRESS.md) for verification results and remaining work.
 
 ## Design and documentation
@@ -114,6 +116,23 @@ for compilation. Diagnostic investigation details are in [TESTING.md](docs/TESTI
 
 ## Python application startup
 
+After initial setup/build, double-click [Start-AeroTest.cmd](Start-AeroTest.cmd) to
+start the existing backend and desktop together. It never rebuilds. It selects the
+most recently built Debug/Release executable, port 45454 and a five-minute synthetic
+acquisition duration. Click **Start** after readiness. Closing the desktop gracefully
+stops only the backend started by this launcher. Port conflicts are reported without
+attaching to or terminating another process. Choose a free port or another duration:
+
+```powershell
+.\Start-AeroTest.cmd --port 0 --duration-ms 60000
+& .\.venv\Scripts\python.exe -m aerotest.launcher --backend build/windows-msvc/backend/Release/aerotest_backend.exe --port 0
+```
+
+Missing environment/executable/dependencies and startup errors report setup guidance.
+Use the original standalone desktop below for independently started backends.
+Close an old backend's original terminal session before rebuilding its locked
+executable; the launcher never terminates unrelated processes.
+
 ```powershell
 & .\.venv\Scripts\python.exe -m aerotest --connect --port 45454
 ```
@@ -132,6 +151,12 @@ to the existing loopback server, never automatic acquisition. Click Start after
 the backend confirms readiness. Without a backend, connection failures/retries are
 logged and lifecycle controls remain disabled; Disconnect cancels retries.
 See [dashboard startup and tests](docs/DASHBOARD.md) for complete instructions.
+
+The dashboard's **SI Engineering Units / Aviation Units** selector updates cards,
+tables, tooltips and graph units together. Quantity-specific precision defaults
+can be overridden with **Decimals** (0–6); backend samples/history remain at original
+precision. Pressure remains raw pressure and airspeed remains unqualified airspeed.
+These independent demonstration channels do not form a coupled aircraft model.
 
 The sensor CLI emits one local JSON diagnostic record per scheduled measurement
 to stdout and acquisition counts to stderr, then exits. Values are explicitly

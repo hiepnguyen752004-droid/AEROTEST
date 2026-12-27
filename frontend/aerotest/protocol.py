@@ -120,6 +120,9 @@ def validate(message: dict) -> None:
         for sample in samples:
             validate_sample(sample)
     elif kind == "sensor_metadata":
+        if "acquisition_duration_ns" in payload:
+            require(type(payload["acquisition_duration_ns"]) is int and
+                    0 < payload["acquisition_duration_ns"] <= 86400000000000, "Invalid acquisition duration")
         channels = payload.get("channels")
         require(isinstance(channels, list) and len(channels) <= 256, "Invalid catalog")
         for channel in channels:

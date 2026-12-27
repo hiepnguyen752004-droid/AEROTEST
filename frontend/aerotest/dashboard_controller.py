@@ -49,6 +49,8 @@ class DashboardController(QObject):
         self.model.connection = state
         self.model.event("CONNECTION", state)
         if state == "connected":
+            self.model.last_error = ""
+            self.model.duration_ns = None
             self.model.begin_session(None)
             self.model.catalog([])
             self.model.statistics = {}
@@ -59,6 +61,7 @@ class DashboardController(QObject):
     def _message(self, message: dict) -> None:
         kind, payload = message["type"], message["payload"]
         if kind == "sensor_metadata":
+            self.model.duration_ns = payload.get("acquisition_duration_ns")
             self.model.catalog(payload["channels"])
         elif kind in ("telemetry", "telemetry_batch"):
             self.model.ingest(message["session_id"], [payload["sample"]] if kind == "telemetry" else payload["samples"])
@@ -84,6 +87,7 @@ class DashboardController(QObject):
         self.controls_changed.emit()
 
     def _error(self, error: dict) -> None:
+        self.model.last_error = f"{error['code']}: {error['detail']}"
         self.model.event("ERROR", f"{error['code']}: {error['detail']}")
 
     def _poll(self) -> None:

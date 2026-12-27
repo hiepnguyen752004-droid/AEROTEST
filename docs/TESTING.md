@@ -1,5 +1,24 @@
 # Verification procedures and initial traceability
 
+## Phase 5.1 refinement coverage
+
+| Requirement | Executed test location / behavior |
+| --- | --- |
+| DISPLAY-01 conversion / precision | [test_display_units.py](../frontend/tests/test_display_units.py): nine known references in both modes, decimal override, boolean/null/unknown metadata, XYZ formatting, immutable raw history |
+| DISPLAY-02 unit consistency | Same file and [dashboard_checks.py](../frontend/tests/dashboard_checks.py) refinement mode: actual unit selector updates card/table/axis/curve data; component selection, dynamic catalog rebuild, session-reset tooltips and empty-catalog freshness cleanup |
+| DISPLAY-03 lifecycle / quality | Model tests for ready/running/paused/completed/stopped/failed/disconnected/connecting, validity separate from held/stale receipt freshness; existing real Qt integration retains confirmed controls/reconnect/reset |
+| DISPLAY-04 responsive UI | Repeated 960×640, 1380×920 and 1100×740 resize, all nine cards accessible, no horizontal workspace/card overflow, readable graph minimum, lower tabs reachable; existing 1.5× Qt scale test |
+| DISPLAY-05 duration contract | C++ `Protocol.OptionalAcquisitionDurationIsBoundedAndBackwardsCompatible`; Python optional-field rejection and actual backend configured-duration/completion integration |
+| START-01 local ownership | [test_launcher.py](../frontend/tests/test_launcher.py): missing executable/profile/venv, real desktop startup, duplicate port rejection without touching owner, free-port startup, completion, port reuse, graceful EOF shutdown while running |
+
+Native inspection uses `dashboard_checks.py owned-visual` with an owned backend.
+It exercises the real GUI lifecycle and captures SI/aviation, vectors, compact
+workspace/lower panels, statistics/events and disconnected states under ignored
+build outputs. `AEROTEST_INSPECT_MS=45000` optionally keeps the live window visible
+briefly for inspection. Test results and remaining limits are in [progress](../PROGRESS.md).
+All prior C++ and Python regressions remain required; these checks do not certify
+long-duration performance, every monitor arrangement or 256-channel load.
+
 Phase 1 verifies toolchain configuration, dependency availability, argument handling,
 and process/GUI startup. It does not verify planned flight-test functionality.
 Phase 2 adds executable synthetic sensor, configuration, math and acquisition tests;

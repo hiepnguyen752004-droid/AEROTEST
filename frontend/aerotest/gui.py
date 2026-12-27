@@ -1,6 +1,6 @@
 """Phase 5 main window composed around the existing asynchronous Qt client."""
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QScrollArea, QWidget
 from aerotest import __version__
 from aerotest.dashboard_controller import DashboardController
 from aerotest.dashboard_model import DashboardModel
@@ -25,9 +25,12 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
         self.navigation = Navigation()
         self.workspace = DashboardWorkspace()
+        self.workspace_scroll = QScrollArea()
+        self.workspace_scroll.setWidgetResizable(True)
+        self.workspace_scroll.setWidget(self.workspace)
         self.workspace.port.setValue(port)
         layout.addWidget(self.navigation)
-        layout.addWidget(self.workspace, 1)
+        layout.addWidget(self.workspace_scroll, 1)
         self.setCentralWidget(central)
         self.workstation_status = WorkstationStatusBar(__version__)
         self.setStatusBar(self.workstation_status)
@@ -36,6 +39,8 @@ class MainWindow(QMainWindow):
         for name, button in self.workspace.buttons.items():
             button.clicked.connect(lambda checked=False, command=name: self.controller.send(command))
         self.workspace.graph.history_changed.connect(self._history)
+        self.workspace.units.currentTextChanged.connect(self._display_units)
+        self.workspace.precision.currentIndexChanged.connect(self._display_precision)
         self.controller.controls_changed.connect(self.update_controls)
         self.refresh_timer = QTimer(self)
         self.refresh_timer.setInterval(100)
@@ -50,6 +55,16 @@ class MainWindow(QMainWindow):
         self.model.prune()
         self.model.revision += 1
 
+    def _display_units(self, system: str) -> None:
+        self.model.display.system = system
+        self.model.revision += 1
+        self.refresh()
+
+    def _display_precision(self, index: int) -> None:
+        self.model.display.precision = self.workspace.precision.itemData(index)
+        self.model.revision += 1
+        self.refresh()
+
     def update_controls(self) -> None:
         model, work = self.model, self.workspace
         connected = model.connection == "connected"
@@ -58,7 +73,7 @@ class MainWindow(QMainWindow):
         work.disconnect_button.setEnabled(model.connection != "disconnected")
         work.connection_status.setText(model.connection.upper())
         pending = next(iter(self.controller.pending.values()), None)
-        work.acquisition_status.setText(f"Acquisition: {model.acquisition}" + (f" · pending {pending}" if pending else ""))
+        work.acquisition_status.setText(model.status_text() + (f" · pending {pending}" if pending else ""))
         allowed = {"start": model.acquisition == "ready" or
                    (model.acquisition in ("stopped", "completed") and model.stream_drained),
                    "pause": model.acquisition == "running", "resume": model.acquisition == "paused",
@@ -69,9 +84,10 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         model, work = self.model, self.workspace
         model.update_staleness()
+        self.update_controls()
         work.refresh(model)
         work.summary.setText(f"{len(model.channels)} channels  ·  {model.samples:,} samples this session  ·  "
-                             f"Simulation {model.latest_time:.3f} s  ·  Session {model.session_id or 'not started'}"
+                             f"Simulation {model.display.seconds(model.latest_time)}  ·  Session {model.session_id or 'not started'}"
                              if model.channels else "No channels received. Start the backend, then connect to discover sensors.")
         stats = model.statistics
         buffer = stats.get("buffer", {})

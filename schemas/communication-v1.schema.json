@@ -14,6 +14,7 @@
     "payload": {"type": "object"}
   },
   "allOf": [
+    {"if": {"properties": {"type": {"const": "sensor_metadata"}}}, "then": {"properties": {"payload": {"properties": {"acquisition_duration_ns": {"type": "integer", "minimum": 1, "maximum": 86400000000000}}}}}},
     {"if": {"properties": {"type": {"const": "hello"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["versions"], "properties": {"versions": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "integer"}}}}}}},
     {"if": {"properties": {"type": {"const": "hello_ack"}}}, "then": {"properties": {"payload": {"required": ["version", "capabilities", "max_frame_bytes"], "properties": {"version": {"const": 1}, "capabilities": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/text"}}, "max_frame_bytes": {"$ref": "#/$defs/natural"}}}}}},
     {"if": {"properties": {"type": {"const": "command"}}}, "then": {"required": ["request_id"], "properties": {"payload": {"required": ["name", "arguments"], "properties": {"name": {"$ref": "#/$defs/text"}, "arguments": {"type": "object"}}}}}},

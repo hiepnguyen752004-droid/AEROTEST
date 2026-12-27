@@ -4,7 +4,13 @@ Implemented for Windows x64 with C++20/MSVC Winsock and a widget-independent PyS
 QtNetwork client. Only `127.0.0.1` is used. No dependency downloads or new packages
 are required beyond the existing project setup. This is synthetic instrumentation,
 not aircraft control. Phase 5 now integrates the same client into the desktop;
-see [DASHBOARD.md](DASHBOARD.md). The Phase 4 wire contract is unchanged.
+see [DASHBOARD.md](DASHBOARD.md). Phase 5.1 adds the backwards-compatible optional
+catalog field `acquisition_duration_ns` (integer, 1..86400000000000). The server
+reports the configured exclusive simulation endpoint, distinct from elapsed/active
+statistics. Old catalogs remain accepted and show unknown duration. Python/C++
+validators and the version 1 JSON schema validate the optional bound; no sample
+fields/units or command behavior changed. `--managed-stdin 1` is an opt-in local
+CLI ownership mechanism, not an IPC command: pipe EOF requests graceful shutdown.
 
 ## Files and responsibilities
 

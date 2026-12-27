@@ -1,5 +1,6 @@
 """Executable isolated Qt acceptance harness; not an application feature."""
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -71,6 +72,75 @@ def main():
             assert window.navigation.modules.count() == 11
             assert not window.navigation.modules.item(1).flags().value
             assert window.devicePixelRatioF() >= 1.5
+        elif mode == "refinement":
+            from aerotest.display_units import DisplayUnits
+            fixtures = []
+            for index, (kind, unit, value) in enumerate([
+                ("altitude", "m", 304.8), ("airspeed", "m/s", 50.),
+                ("engine_rpm", "rad/s", 251.32741228718345), ("temperature", "K", 300.),
+                ("pressure", "Pa", 101325.), ("fuel_level", "1", .8),
+                ("accelerometer", "m/s^2", [1., 2., 9.80665]),
+                ("gyroscope", "rad/s", [0., .1, .2]), ("gps_status", "1", False)]):
+                item = sample(value, "vector3" if isinstance(value, list) else "boolean" if type(value) is bool else "scalar", kind)
+                item["channel"].update(sensor_id=kind, name=kind, unit=unit)
+                item.update(sequence=index, sim_time_ns=0)
+                fixtures.append(item)
+            model.catalog([s["channel"] for s in fixtures])
+            model.connection = "connected"
+            model.begin_session("fixture")
+            model.acquisition = "paused"
+            model.ingest("fixture", fixtures)
+            window.refresh()
+            before = list(model.channels["altitude"].history)
+            for system, unit, text in [(1, "ft", "1000"), (0, "m", "305")]:
+                work.units.setCurrentIndex(system)
+                window.refresh()
+                assert work.cards["altitude"].value.text() == text
+                assert work.cards["altitude"].unit.text() == unit
+                assert work.sensors.item(0, 2).text() == unit
+                assert work.graph.plot.getAxis("left").labelUnits == unit
+                assert work.graph.curves[0].getData()[1][0] == model.display.spec(fixtures[0]["channel"]).convert(304.8)
+                assert "Held" in work.graph.freshness.text()
+            assert before == list(model.channels["altitude"].history)
+            work.graph.channel.setCurrentIndex(6)
+            work.graph.component.setCurrentIndex(3)
+            window.refresh()
+            assert work.graph.curves[2].isVisible() and not work.graph.curves[0].isVisible()
+            assert work.cards["accelerometer"].value.text() == "X  1.000\nY  2.000\nZ  9.807"
+            work.precision.setCurrentIndex(2)  # One decimal.
+            assert work.cards["accelerometer"].value.text() == "X  1.0\nY  2.0\nZ  9.8"
+            for width, height in [(960, 640), (1380, 920), (1100, 740), (960, 640)]:
+                window.resize(width, height)
+                QTest.qWait(150)
+                work.card_area.verticalScrollBar().setValue(work.card_area.verticalScrollBar().maximum())
+                QTest.qWait(30)
+                assert work.cards["gps_status"].visibleRegion().isEmpty() is False
+                assert work.card_area.horizontalScrollBar().maximum() == 0
+                assert window.workspace_scroll.horizontalScrollBar().maximum() == 0
+                assert work.graph.height() >= 280
+                window.workspace_scroll.ensureWidgetVisible(work.tabs)
+                QTest.qWait(20)
+                assert not work.tabs.visibleRegion().isEmpty()
+                for card in work.cards.values():
+                    assert card.width() >= card.minimumSizeHint().width()
+                    assert card.height() >= card.minimumSizeHint().height()
+                assert work.sensors.rowCount() == 9
+            model.connection = "disconnected"
+            window.refresh()
+            assert "Stale" in work.graph.freshness.text()
+            assert work.sensors.item(0, 5).text() == "valid"
+            assert work.sensors.item(0, 6).text().startswith("Stale")
+            model.catalog([fixtures[0]["channel"]])
+            window.refresh()
+            assert len(work.cards) == work.sensors.rowCount() == 1
+            model.begin_session("new")
+            window.refresh()
+            assert "Awaiting data" in work.cards["altitude"].toolTip()
+            assert "Raw:" not in work.cards["altitude"].toolTip()
+            model.catalog([])
+            window.refresh()
+            assert "Awaiting data" in work.graph.freshness.text()
+            assert work.graph.curves[0].getData()[0] is None
         elif mode == "unavailable":
             window.controller.client.timeout_ms = 200
             work.connect_button.click()
@@ -83,6 +153,7 @@ def main():
         else:
             work.connect_button.click()
             until(lambda: work.buttons["start"].isEnabled() and len(work.cards) == 9)
+            assert model.duration_ns is not None
             work.buttons["start"].click()
             assert not work.buttons["pause"].isEnabled()  # Pending command is not confirmation.
             until(lambda: model.samples >= 20 and work.buttons["pause"].isEnabled())
@@ -92,9 +163,23 @@ def main():
                 QTest.qWait(150)
                 folder = Path(__file__).resolve().parents[2] / "build"
                 assert window.grab().save(str(folder / "phase5-dashboard-live.png"))
+                work.units.setCurrentIndex(1)
+                work.graph.channel.setCurrentIndex(work.graph.channel.findData("gyroscope-1"))
+                work.graph.component.setCurrentIndex(3)
+                window.refresh()
+                QTest.qWait(150)
+                assert window.grab().save(str(folder / "phase51-dashboard-aviation.png"))
+                work.card_area.verticalScrollBar().setValue(work.card_area.verticalScrollBar().maximum())
+                QTest.qWait(100)
+                assert window.grab().save(str(folder / "phase51-dashboard-vectors.png"))
+                if os.environ.get("AEROTEST_INSPECT_MS"):
+                    QTest.qWait(min(45000, int(os.environ["AEROTEST_INSPECT_MS"])))
                 window.resize(960, 640)
                 QTest.qWait(150)
                 assert window.grab().save(str(folder / "phase5-dashboard-compact.png"))
+                window.workspace_scroll.verticalScrollBar().setValue(window.workspace_scroll.verticalScrollBar().maximum())
+                QTest.qWait(150)
+                assert window.grab().save(str(folder / "phase51-dashboard-compact-lower.png"))
                 work.tabs.setCurrentIndex(1)
                 QTest.qWait(100)
                 assert window.grab().save(str(folder / "phase5-dashboard-statistics.png"))
@@ -147,4 +232,12 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "owned-visual":
+        from aerotest.launcher import local_backend
+        from test_communication import BACKEND, PROFILE
+        with local_backend(BACKEND, PROFILE, 0, 300000) as (port, process):
+            sys.argv[1:] = ["visual", str(port)]
+            result = main()
+        assert process.returncode == 0
+        raise SystemExit(result)
     raise SystemExit(main())

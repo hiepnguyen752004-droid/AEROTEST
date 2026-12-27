@@ -116,6 +116,9 @@ void validate(const Json& j) {
         require(p.contains("samples") && p["samples"].is_array() && !p["samples"].empty() && p["samples"].size() <= max_batch_samples, "Invalid batch");
         for (const auto& s : p["samples"]) validate_sample(s);
     } else if (t == "sensor_metadata") {
+        if (p.contains("acquisition_duration_ns"))
+            require(natural(p["acquisition_duration_ns"]) && p["acquisition_duration_ns"] > 0 &&
+                p["acquisition_duration_ns"] <= 86400000000000ULL, "Invalid acquisition duration");
         require(p.contains("channels") && p["channels"].is_array() && p["channels"].size() <= 256, "Invalid catalog");
         for (const auto& c : p["channels"]) validate_channel(c);
     } else if (t == "statistics") {

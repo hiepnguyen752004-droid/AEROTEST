@@ -79,3 +79,13 @@ TEST(MeasurementQueue, NonblockingDrainPreservesAccounting) {
     EXPECT_EQ(queue.statistics().consumed,1);
     EXPECT_FALSE(queue.try_pop()); queue.close(); EXPECT_FALSE(queue.try_pop());
 }
+TEST(Protocol, OptionalAcquisitionDurationIsBoundedAndBackwardsCompatible) {
+    auto catalog = envelope("sensor_metadata", {{"channels",Json::array()}});
+    EXPECT_NO_THROW(validate(catalog));
+    catalog["payload"]["acquisition_duration_ns"] = 300000000000ULL;
+    EXPECT_NO_THROW(validate(catalog));
+    for (const auto& invalid : {Json(0), Json(-1), Json(true), Json(1.5), Json(86400000000001ULL)}) {
+        catalog["payload"]["acquisition_duration_ns"] = invalid;
+        EXPECT_THROW(validate(catalog),ProtocolError);
+    }
+}
