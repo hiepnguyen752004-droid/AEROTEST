@@ -19,6 +19,11 @@ struct SensorConfig {
     Eigen::Matrix3d transform{Eigen::Matrix3d::Identity()};
     double noise_stddev{};
     FaultModel faults;
+    bool enabled{true};
+    std::optional<double> range_min;
+    std::optional<double> range_max;
+    std::optional<double> warning_min;
+    std::optional<double> warning_max;
 };
 
 void validate_sensor_config(const SensorConfig& config);

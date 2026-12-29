@@ -3,6 +3,9 @@
 #include <gtest/gtest.h>
 #include <sstream>
 #include <array>
+#include <nlohmann/json.hpp>
+#include "aerotest/acquisition.hpp"
+#include "aerotest/measurement_validator.hpp"
 
 using namespace aerotest;
 namespace {
@@ -26,6 +29,59 @@ TEST(Profiles, LoadsIndependentGenericProfileAndDefaults) {
     EXPECT_EQ(p.sensors[0].seed, 42);
     EXPECT_EQ(p.sensors[0].baseline.x(), 12);
     EXPECT_EQ(p.sensors[0].noise_stddev, 0);
+}
+TEST(Profiles, VersionTwoRoundTripIndependentChannelsAndEnvironment) {
+    auto p = parse(valid);
+    p.schema_version=2; p.profile_id="educational"; p.identification="DEMO";
+    p.category="custom_educational"; p.engine_type="electric";
+    p.sensors[0].range_min=-500; p.sensors[0].range_max=20000;
+    p.sensors[0].warning_min=0; p.sensors[0].warning_max=15000;
+    for (const auto kind : {SensorKind::ias,SensorKind::tas,SensorKind::groundspeed,SensorKind::wind_speed,
+         SensorKind::wind_direction,SensorKind::headwind,SensorKind::tailwind,SensorKind::crosswind,
+         SensorKind::outside_air_temperature,SensorKind::altimeter_setting,SensorKind::gust_speed}) {
+        SensorConfig c;
+        c.channel={std::string(kind_name(kind)),std::string(kind_name(kind)),kind,std::string(canonical_unit(kind)),""};
+        c.range_min=-1000; c.range_max=1000;
+        if (kind == SensorKind::outside_air_temperature) c.baseline.x()=288.15;
+        if (kind == SensorKind::altimeter_setting) c.baseline.x()=29.92;
+        if (kind == SensorKind::gust_speed) c.enabled=false;
+        p.sensors.push_back(c);
+    }
+    const auto encoded=serialize_profile(p);
+    const auto round_trip=parse(encoded);
+    EXPECT_EQ(serialize_profile(round_trip),encoded);
+    Simulation sim(round_trip,std::chrono::milliseconds(1));
+    int count=0;
+    while (auto sample=sim.next()) { EXPECT_NE(sample->channel.kind,SensorKind::gust_speed); ++count; }
+    EXPECT_GT(count,1);
+    EXPECT_EQ(round_trip.environment.altimeter_centi_inhg,2992);
+    auto j=nlohmann::json::parse(encoded);
+    for (const int setting : {2992,2995,3005}) {
+        j["environment"]["altimeter_centi_inhg"]=setting;
+        for (auto& s : j["sensors"]) if (s["kind"] == "altimeter_setting") s["baseline"]=setting/100.0;
+        EXPECT_NO_THROW(parse(j.dump()));
+    }
+    j["environment"]["wind_speed_mps"]=-1;
+    EXPECT_THROW(parse(j.dump()),std::invalid_argument);
+}
+TEST(Profiles, ConfigurationBoundsEnableAndObservedRangeValidity) {
+    auto p=parse(valid);
+    p.sensors[0].range_min=0; p.sensors[0].range_max=20;
+    MeasurementValidator validator(p);
+    SyntheticSensor sensor(p.sensors[0]);
+    auto m=sensor.sample(SimulationTime(0));
+    m.value=25.;
+    auto finding=validator.validate(m);
+    EXPECT_TRUE(finding.out_of_range);
+    EXPECT_EQ(m.source_validity,Validity::valid);
+    EXPECT_EQ(m.validity,Validity::invalid);
+    p.sensors[0].enabled=false;
+    Simulation disabled(p,SimulationTime(1000));
+    EXPECT_FALSE(disabled.next());
+    p.sensors[0].range_max=10;
+    EXPECT_THROW(validate_profile(p),std::invalid_argument);
+    p.sensors[0].range_max=20; p.sensors[0].warning_max=25;
+    EXPECT_THROW(validate_profile(p),std::invalid_argument);
 }
 TEST(Profiles, RejectsMalformedMissingUnknownAndWrongTypedFields) {
     EXPECT_THROW(parse("{"), std::invalid_argument);

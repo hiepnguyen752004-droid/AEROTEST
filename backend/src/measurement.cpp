@@ -5,8 +5,11 @@
 namespace aerotest {
 namespace {
 constexpr std::array names{"altitude", "airspeed", "engine_rpm", "temperature",
-                           "pressure", "fuel_level", "accelerometer", "gyroscope", "gps_status"};
-constexpr std::array units{"m", "m/s", "rad/s", "K", "Pa", "1", "m/s^2", "rad/s", "1"};
+                           "pressure", "fuel_level", "accelerometer", "gyroscope", "gps_status",
+                           "ias", "tas", "groundspeed", "wind_speed", "wind_direction",
+                           "headwind", "tailwind", "crosswind", "outside_air_temperature", "altimeter_setting", "gust_speed"};
+constexpr std::array units{"m", "m/s", "rad/s", "K", "Pa", "1", "m/s^2", "rad/s", "1",
+                           "m/s", "m/s", "m/s", "m/s", "deg", "m/s", "m/s", "m/s", "K", "inHg", "m/s"};
 std::size_t index(SensorKind kind) {
     const auto result = static_cast<std::size_t>(kind);
     if (result >= names.size()) throw std::invalid_argument("Unknown sensor kind");

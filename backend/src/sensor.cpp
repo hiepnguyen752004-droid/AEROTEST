@@ -7,6 +7,18 @@
 
 namespace aerotest {
 void validate_sensor_config(const SensorConfig& c) {
+    for (const auto& bound : {c.range_min,c.range_max,c.warning_min,c.warning_max})
+        if (bound && !std::isfinite(*bound)) throw std::invalid_argument("Sensor bounds must be finite");
+    if (c.range_min.has_value() != c.range_max.has_value() ||
+        (c.range_min && *c.range_min >= *c.range_max)) throw std::invalid_argument("Sensor range must have increasing bounds");
+    if ((c.warning_min && (!c.range_min || *c.warning_min < *c.range_min || *c.warning_min > *c.range_max)) ||
+        (c.warning_max && (!c.range_max || *c.warning_max > *c.range_max || *c.warning_max < *c.range_min)) ||
+        (c.warning_min && c.warning_max && *c.warning_min > *c.warning_max))
+        throw std::invalid_argument("Warning thresholds must lie within the configured range");
+    const int count = is_vector(c.channel.kind) ? 3 : 1;
+    for (int i=0;i<count;++i)
+        if ((c.range_min && c.baseline[i] < *c.range_min) || (c.range_max && c.baseline[i] > *c.range_max))
+            throw std::invalid_argument("Prescribed baseline exceeds configured range");
     if (c.channel.sensor_id.empty() || c.channel.sensor_id.size() > 128 ||
         c.channel.name.empty() || c.channel.name.size() > 256)
         throw std::invalid_argument("Sensor ID/name must be nonempty and bounded");
