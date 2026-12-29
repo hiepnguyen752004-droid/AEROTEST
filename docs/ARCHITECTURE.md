@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; Phases 1 through 5 are implemented. Later components remain planned.
+Status: full-system design; Phases 1 through 6 (including 5.1) are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -74,6 +74,20 @@ state and one selected PyQtGraph channel independently of acquisition rates. See
 confirmed controls, high-DPI behavior, startup, tests and visual verification.
 
 ## Runtime lifecycle and threading (planned integration)
+
+Phase 6 configuration integration is implemented by the existing server I/O owner:
+candidate validation plus acquisition bounds check, idle/drained snapshot replacement,
+configuration revision, ACK then full catalog. Worker-owned sensors are never edited
+concurrently. The existing scheduler skips disabled SensorConfig records. New scalar
+kinds reuse SyntheticSensor's baseline/slope/noise model. Python ProfileRepository
+owns local JSON CRUD, ProfileDraft owns checkpoints, AircraftManagement and the
+reusable EnvironmentPanel edit prescribed defaults, and SensorManagement edits
+individual scalar/vector/Boolean settings. Existing MainWindow, DashboardController,
+DashboardModel, TelemetryClient, unit service and widgets remain composed together.
+The initial active legacy profile is editable without changing the backend until
+Apply. See [profile management](PROFILE_MANAGEMENT.md) for schema/ownership/sequence
+and explicit independent-measurement semantics. The lifecycle list below describes
+the full future integration; recording/scenario workers remain unimplemented.
 
 1. Python loads settings and starts its event loop; backend is independently launched.
 2. Backend validates profile/scenario data, binds exclusively to `127.0.0.1`, and

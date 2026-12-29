@@ -71,6 +71,7 @@ Simulation::Simulation(const AircraftProfile& profile, SimulationTime duration) 
         throw std::invalid_argument("Simulation duration must be positive and <= 24 hours");
     std::uint64_t slots = 0;
     for (const auto& config : profile.sensors) {
+        if (!config.enabled) continue;
         slots += static_cast<std::uint64_t>((duration.count() - 1) / config.interval.count() + 1);
         if (slots > 10000000) throw std::invalid_argument("Simulation exceeds 10000000 scheduled slots");
         sensors_.push_back(std::make_unique<SyntheticSensor>(config));
@@ -78,6 +79,7 @@ Simulation::Simulation(const AircraftProfile& profile, SimulationTime duration) 
     }
 }
 std::optional<Measurement> Simulation::next() {
+    if (due_.empty()) return std::nullopt;
     const auto next = std::min_element(due_.begin(), due_.end());
     if (*next >= duration_) return std::nullopt;
     const auto index = static_cast<std::size_t>(next - due_.begin());

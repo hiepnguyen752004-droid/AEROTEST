@@ -52,6 +52,9 @@ Json parse(std::string_view line) {
     } catch (const Json::exception&) { throw ProtocolError("malformed_json", "Invalid JSON document"); }
 }
 void validate_channel(const Json& c) {
+    if (c.contains("enabled")) require(c["enabled"].is_boolean(), "Invalid channel enable state");
+    for (const auto* key : {"range_min","range_max","warning_min","warning_max"})
+        if (c.contains(key)) require(c[key].is_null() || number(c[key]), "Invalid channel range/threshold");
     require(c.is_object() && text(c,"sensor_id") && text(c,"name") && text(c,"kind") &&
         text(c,"unit") && text(c,"frame",true) && text(c,"value_type"), "Invalid channel metadata");
     require(c["value_type"] == "scalar" || c["value_type"] == "vector3" || c["value_type"] == "boolean",
@@ -77,6 +80,7 @@ void validate_sample(const Json& s) {
     for (const char* key : {"duplicate_sequence","invalid_timestamp","non_finite","unknown_sensor","invalid_metadata","invalid_payload"})
         require(f.contains(key) && f[key].is_boolean(), "Invalid findings");
     require(f.contains("missing_before") && natural(f["missing_before"]), "Invalid missing count");
+    if (f.contains("out_of_range")) require(f["out_of_range"].is_boolean(), "Invalid range finding");
     const auto& v = s["value"];
     if (v.is_null()) { require(s["validity"] != "valid", "Valid sample requires value"); return; }
     const auto& shape = s["channel"]["value_type"];
@@ -167,7 +171,7 @@ Json measurement(const Measurement& m) {
         {"injected_fault",m.injected_fault == InjectedFault::none ? "none" : m.injected_fault == InjectedFault::missing ? "missing" : "invalid"},
         {"findings",{{"duplicate_sequence",f.duplicate_sequence},{"invalid_timestamp",f.invalid_timestamp},
         {"non_finite",f.non_finite},{"unknown_sensor",f.unknown_sensor},{"invalid_metadata",f.invalid_metadata},
-        {"invalid_payload",f.invalid_payload},{"missing_before",f.missing_before}}}};
+        {"invalid_payload",f.invalid_payload},{"missing_before",f.missing_before},{"out_of_range",f.out_of_range}}}};
     validate_sample(result); // Reject nonfinite payloads; never silently convert to null.
     return result;
 }

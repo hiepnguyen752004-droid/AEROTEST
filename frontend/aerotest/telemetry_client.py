@@ -6,7 +6,7 @@ import uuid
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QAbstractSocket, QTcpSocket
 
-from aerotest.protocol import LineFramer, ProtocolError, decode, encode, envelope
+from aerotest.protocol import MAX_FRAME_BYTES, LineFramer, ProtocolError, decode, encode, envelope
 
 
 class TelemetryClient(QObject):
@@ -78,7 +78,7 @@ class TelemetryClient(QObject):
         data = encode(message)
         if self.socket.state() != QAbstractSocket.SocketState.ConnectedState:
             raise ProtocolError("not_connected", "Socket is disconnected")
-        if self.socket.bytesToWrite() + len(data) > 131072:
+        if self.socket.bytesToWrite() + len(data) > 2 * MAX_FRAME_BYTES:
             raise ProtocolError("backpressure", "Client outbound buffer full")
         if self.socket.write(data) != len(data):
             raise ProtocolError("connection_failure", "Socket write failed")

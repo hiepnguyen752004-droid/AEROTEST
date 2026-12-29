@@ -13,6 +13,9 @@ class DisplaySpec:
     def convert(self, value):
         return value * self.scale + self.offset
 
+    def inverse(self, value):
+        return (value - self.offset) / self.scale
+
 
 # Keyed by both semantic kind and source unit: unknown/future metadata is untouched.
 SI = {
@@ -36,6 +39,16 @@ AVIATION.update({
     ("fuel_level", "1"): DisplaySpec("%", 100, decimals=1),
     ("gyroscope", "rad/s"): DisplaySpec("deg/s", 180 / math.pi, decimals=3),
 })
+for kind in ("ias", "tas", "groundspeed", "wind_speed", "headwind", "tailwind", "crosswind", "gust_speed"):
+    SI[(kind, "m/s")] = SI[("airspeed", "m/s")]
+    AVIATION[(kind, "m/s")] = AVIATION[("airspeed", "m/s")]
+SI[("outside_air_temperature", "K")] = SI[("temperature", "K")]
+AVIATION[("outside_air_temperature", "K")] = AVIATION[("temperature", "K")]
+SI[("wind_direction", "deg")] = AVIATION[("wind_direction", "deg")] = DisplaySpec("deg", decimals=1)
+# Explicit setting kind remains distinct from pressure measurements. Raw setting
+# uses inHg and a hundredth-inch integer in profile environmental defaults.
+SI[("altimeter_setting", "inHg")] = DisplaySpec("inHg", decimals=2)
+AVIATION[("altimeter_setting", "inHg")] = DisplaySpec("inHg", decimals=2)
 
 
 class DisplayUnits:
@@ -48,6 +61,12 @@ class DisplayUnits:
     def spec(self, metadata: dict) -> DisplaySpec:
         mapping = AVIATION if self.system == self.SYSTEMS[1] else SI
         return mapping.get((metadata["kind"], metadata["unit"]), DisplaySpec(metadata["unit"]))
+
+    @staticmethod
+    def setting_spec(unit: str) -> DisplaySpec:
+        if unit == "hPa":
+            return DisplaySpec("hPa", 3386.389 / 100, decimals=2)
+        return DisplaySpec("inHg", decimals=2)
 
     def number(self, value, spec: DisplaySpec) -> str:
         if value is None:

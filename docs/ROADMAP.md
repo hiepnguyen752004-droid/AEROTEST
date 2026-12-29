@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phases 1 through 5 are implemented; Phase 6 aircraft and sensor management is the next development task. Phase numbers below establish the development order
+Phases 1 through 6 (including 5.1) are implemented; Phase 7 coordinated scenario control is next. Phase numbers below establish the development order
 for the complete [specification](../PROJECT_REQUIREMENTS.md); later phases require
 a subsequent implementation task. Finish, test, document, and update
 [progress](../PROGRESS.md) before moving to the next phase.
@@ -13,7 +13,7 @@ a subsequent implementation task. Finish, test, document, and update
 | 4. Local communication | Versioned JSON schemas, loopback TCP, async Python client, command acknowledgments | Framing/invalid/oversized message tests, disconnect/reconnect, command errors; end-to-end C++ to Python samples | 10 |
 | 5. First dashboard | Minimal responsive dashboard with real backend data | End-to-end samples, disconnected/stale state, responsive GUI | 6, 15 |
 | 5.1. Dashboard refinement | Centralized SI/aviation display, precision, XYZ/component graphs, responsive scrolling, lifecycle/duration explanations, owned Windows launcher; preserve physics | Conversion/format/unit consistency, resize/quality/lifecycle/launcher tests, C++/Python regressions and native rendered inspection; see progress | 6, 15, 17-18 |
-| 6. Aircraft and sensor management | Profile CRUD/import/export, category-driven channels, sensor settings/status and validation limits, unit display conversions | Multiple generic aircraft fixtures change UI channels; profile validation and round trips; no single-aircraft assumptions | 3, 7 |
+| 6. Aircraft, sensor and environmental management | Profile JSON CRUD/import/export, nine educational categories, static prescribed air-data/environment values, sensor enable/configuration/ranges/thresholds, backend ACK/revision and shared display units | Version 1 compatibility, version 2 validation/round trips, transactional idle configuration, actual telemetry and dynamic pages; see progress and profile management guide | 3, 7, 20 |
 | 7. Manual scenario control and faults | Start/pause/resume/stop/reset, phases, altitude/vertical speed/airspeed/engine/attitude targets, noise and fault scheduling | Deterministic phase transitions including climb target to cruise, stopped simulated clock on pause, all nine fault types distinguished from findings | 4, 7, 9 |
 | 8. Recording and session browser | SQLite migrations/repositories/writer, sessions/samples/events/notes, recording controls, CSV/JSON exports and filtering | Transaction rollback/interruption recovery, idempotency, database counts versus sequences, indexes, GUI responsiveness under writes | 11 |
 | 9. Automatic scenarios | Scenario CRUD, sequenced phases, eight example scenarios, expected results, recording preferences, 0.5x/1x/2x/5x/10x | Fixed-seed executions, event ordering, pause/terminate, identical simulated values at all speeds, automatic completion summary | 5 |

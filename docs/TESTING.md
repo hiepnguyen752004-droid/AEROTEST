@@ -1,5 +1,25 @@
 # Verification procedures and initial traceability
 
+## Phase 6 management coverage
+
+| Requirement | Actual coverage |
+| --- | --- |
+| PROFILE-01 CRUD / import / export / categories | [test_profiles.py](../frontend/tests/test_profiles.py): nine category presets, modification, atomic save/load, duplicate/import IDs, export equality, deletion and path containment |
+| PROFILE-02 schema / configuration validation | Same suite: version 1 migration, environment bounds, integer-hundredth settings, scalar/vector/Boolean rules, unit/range/noise/frequency/threshold rejection; C++ `Profiles.VersionTwoRoundTripIndependentChannelsAndEnvironment` and `Profiles.ConfigurationBoundsEnableAndObservedRangeValidity` |
+| CONFIG-01 ACK / revision / transaction | Real C++ TCP configuration, active-state rejection, unchanged revision on invalid input, stale revision conflict, scheduling-bound rejection, all-disabled Start rejection, profile switching and committed sample revisions |
+| SENSOR-01 active readings / availability | Actual disabled/no-sample behavior, new IAS/TAS/groundspeed readings, XYZ and Boolean edits, observed range findings; advisory warnings remain separate from validity |
+| UI-06 management / dashboard integration | [management_checks.py](../frontend/tests/management_checks.py): legacy profile immediately editable, actual current readings, create/save/Apply ACK, environment setting units, profile switch, dynamic dashboard, sensor updates, restore/cancel and 960×640 scrolling |
+| UNIT-06 new kinds | Eight speed kinds reuse knot conversion, inherited temperature/altitude/fuel/RPM conversion tests remain, numerical editors retain original precision if unedited |
+| WIRE-06 malformed / bounded documents | Profile/ACK/catalog rejection, schema JSON duplicate-key checks and existing malformed/framing/timeout/backpressure regressions |
+
+Debug runs use the standard build. When the pre-existing Release process locks its
+normal executable, verification uses `build/phase6` configured with the same MSVC
+preset and cached dependencies. Set `AEROTEST_BACKEND` to that Release executable
+for the full Python suite and `management_checks.py visual`. Native captures under
+ignored build outputs cover Aircraft, Environment, Prescribed instruments, Sensor
+details/compact layouts and the live dashboard. Actual final counts and limitations
+are recorded in [progress](../PROGRESS.md).
+
 ## Phase 5.1 refinement coverage
 
 | Requirement | Executed test location / behavior |

@@ -14,6 +14,8 @@
     "payload": {"type": "object"}
   },
   "allOf": [
+    {"if": {"properties": {"type": {"const": "command"}, "payload": {"properties": {"name": {"const": "configure_profile"}}, "required": ["name"]}}}, "then": {"properties": {"payload": {"properties": {"arguments": {"type": "object", "additionalProperties": false, "required": ["expected_revision", "profile"], "properties": {"expected_revision": {"$ref": "#/$defs/natural"}, "profile": {"type": "object"}}}}}}}},
+    {"if": {"properties": {"type": {"const": "sensor_metadata"}}}, "then": {"properties": {"payload": {"properties": {"profile": {"type": "object"}, "config_revision": {"$ref": "#/$defs/natural"}}}}}},
     {"if": {"properties": {"type": {"const": "sensor_metadata"}}}, "then": {"properties": {"payload": {"properties": {"acquisition_duration_ns": {"type": "integer", "minimum": 1, "maximum": 86400000000000}}}}}},
     {"if": {"properties": {"type": {"const": "hello"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["versions"], "properties": {"versions": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "integer"}}}}}}},
     {"if": {"properties": {"type": {"const": "hello_ack"}}}, "then": {"properties": {"payload": {"required": ["version", "capabilities", "max_frame_bytes"], "properties": {"version": {"const": 1}, "capabilities": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/text"}}, "max_frame_bytes": {"$ref": "#/$defs/natural"}}}}}},
@@ -36,6 +38,9 @@
       "required": ["sensor_id", "name", "kind", "unit", "frame", "value_type", "role", "reference", "angle_convention", "dependencies", "model_version"],
       "properties": {
         "sensor_id": {"$ref": "#/$defs/text"}, "name": {"$ref": "#/$defs/text"},
+        "enabled": {"type": "boolean"},
+        "range_min": {"type": ["number", "null"]}, "range_max": {"type": ["number", "null"]},
+        "warning_min": {"type": ["number", "null"]}, "warning_max": {"type": ["number", "null"]},
         "kind": {"$ref": "#/$defs/text"}, "unit": {"$ref": "#/$defs/text"},
         "value_type": {"enum": ["scalar", "vector3", "boolean"]},
         "frame": {"type": "string", "maxLength": 256}, "role": {"type": "string", "maxLength": 256},
@@ -55,6 +60,7 @@
         "injected_fault": {"enum": ["none", "missing", "invalid"]},
         "findings": {
           "type": "object",
+          "allOf": [{"properties": {"out_of_range": {"type": "boolean"}}}],
           "required": ["duplicate_sequence", "invalid_timestamp", "non_finite", "unknown_sensor", "invalid_metadata", "invalid_payload", "missing_before"],
           "properties": {"duplicate_sequence": {"type": "boolean"}, "invalid_timestamp": {"type": "boolean"}, "non_finite": {"type": "boolean"}, "unknown_sensor": {"type": "boolean"}, "invalid_metadata": {"type": "boolean"}, "invalid_payload": {"type": "boolean"}, "missing_before": {"$ref": "#/$defs/natural"}}
         }

@@ -4,7 +4,7 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 through 5, including Phase 5.1 refinement. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 6, including Phase 5.1 refinement. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
 basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
 steady-clock pacing, validation findings, bounded overflow policies, batch consumption
@@ -15,7 +15,10 @@ Phase 5 adds the live PySide6 desktop: metadata-driven measurement cards, sensor
 monitoring, bounded PyQtGraph histories, confirmed acquisition controls, statistics
 and events. Phase 5.1 adds centralized SI/aviation display units and precision,
 XYZ/component plots, separate validity/freshness, duration explanations, responsive
-scrolling and an owned Windows launcher. Database, full flight instruments, replay and report generation remain
+scrolling and an owned Windows launcher. Phase 6 adds functional aircraft JSON library
+management, nine educational category presets, sensor configuration and independently
+prescribed environmental/air-data settings through backend-acknowledged configuration.
+Database, full flight instruments, coordinated environmental models, replay and report generation remain
 planned. See [PROGRESS.md](PROGRESS.md) for verification results and remaining work.
 
 ## Design and documentation
@@ -28,6 +31,7 @@ planned. See [PROGRESS.md](PROGRESS.md) for verification results and remaining w
 - [DAQ producer-consumer diagram, classes, concurrency, lifecycle API, counters and testing](docs/DAQ.md)
 - [Implemented communication protocol, UML/sequence diagrams, bounds, recovery, commands and demo](docs/COMMUNICATION_PROTOCOL.md)
 - [Live dashboard classes, quality semantics, resource bounds, commands and verification](docs/DASHBOARD.md)
+- [Aircraft library, profile schema, sensor/environment editing, configuration ownership and units](docs/PROFILE_MANAGEMENT.md)
 
 The architecture uses a C++ acquisition/processing backend, localhost JSON messages,
 an asynchronous PySide6 frontend, a Python SQLite recording worker, and independent
@@ -157,6 +161,18 @@ tables, tooltips and graph units together. Quantity-specific precision defaults
 can be overridden with **Decimals** (0–6); backend samples/history remain at original
 precision. Pressure remains raw pressure and airspeed remains unqualified airspeed.
 These independent demonstration channels do not form a coupled aircraft model.
+
+For Phase 6, open **Aircraft Management** after connecting. Create or load a profile,
+edit Aircraft / Environment / Prescribed instruments, then **Save defaults locally**
+and/or **Apply to backend**. Stop acquisition and wait for stream drain before Apply;
+Start then uses the acknowledged profile. **Sensor Management** edits scalar, XYZ
+and Boolean channels, enabled status, frequency, ranges, noise and warning thresholds.
+Use **Update draft** before saving defaults; its Apply button stages and submits the
+selected sensor edit. Unapplied edits can be cancelled, and factory defaults restored.
+The active aircraft and configuration revision appear on the dashboard. Disabled
+channels remain labeled and never show invented values. See the
+[management guide](docs/PROFILE_MANAGEMENT.md) for persistence, JSON import/export,
+altimeter entry in inHg/hPa and all validation/Phase 7 boundaries.
 
 The sensor CLI emits one local JSON diagnostic record per scheduled measurement
 to stdout and acquisition counts to stderr, then exits. Values are explicitly

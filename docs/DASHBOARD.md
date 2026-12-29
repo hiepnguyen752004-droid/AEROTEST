@@ -1,5 +1,17 @@
 # Phase 5 / 5.1 live desktop dashboard
 
+Phase 6 extends this dashboard through the same model/controller/client/widgets.
+Aircraft Management and Sensor Management navigation are now functional. The
+dashboard shows the acknowledged aircraft name, identification and revision, rebuilds
+from profile catalogs, marks disabled channels explicitly, and extends shared units
+to independent IAS/TAS/groundspeed/environment readings. Card tooltips include
+converted configured ranges/thresholds; advisory warnings remain separate from
+observed range invalidity and receipt freshness. Histories reset on accepted
+configuration so measurements from different settings are not joined. The new
+management pages and reusable environmental panel are documented in
+[PROFILE_MANAGEMENT.md](PROFILE_MANAGEMENT.md); the sections below retain the
+Phase 5/5.1 design record where not superseded by that guide.
+
 The PySide6 desktop uses the existing Phase 4 `TelemetryClient` and C++ backend.
 Only synthetic loopback telemetry is displayed. No browser, hardware acquisition,
 flight model, aircraft control or online service is involved. The CLI-only offline

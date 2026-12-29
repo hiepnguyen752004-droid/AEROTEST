@@ -10,6 +10,7 @@
 #include <deque>
 #include <latch>
 #include <set>
+#include <sstream>
 
 namespace aerotest {
 namespace {
@@ -69,6 +70,7 @@ struct TelemetryServer::Impl {
     std::atomic_bool consumer_done{true};
     std::atomic_bool consumer_failed{false};
     Json session = nullptr;
+    std::uint64_t config_revision{};
     explicit Impl(AircraftProfile p, ServerOptions o) : profile(std::move(p)), options(o) {
         validate_profile(profile);
         if (o.handshake_timeout.count() <= 0 || o.idle_timeout.count() <= 0 || o.send_timeout.count() <= 0 ||
@@ -93,10 +95,16 @@ struct TelemetryServer::Impl {
         auto channels = Json::array();
         for (const auto& s : profile.sensors) {
             auto c = protocol::channel(s.channel);
-            c["interval_ns"] = s.interval.count(); c["seed"] = s.seed;
+            c["interval_ns"] = s.interval.count(); c["seed"] = s.seed; c["enabled"] = s.enabled;
+            c["range_min"] = s.range_min ? Json(*s.range_min) : Json(nullptr);
+            c["range_max"] = s.range_max ? Json(*s.range_max) : Json(nullptr);
+            c["warning_min"] = s.warning_min ? Json(*s.warning_min) : Json(nullptr);
+            c["warning_max"] = s.warning_max ? Json(*s.warning_max) : Json(nullptr);
+            c["noise_stddev"] = s.noise_stddev;
             channels.push_back(std::move(c));
         }
-        return {{"channels",channels},{"config_revision",0},{"synthetic",true},
+        return {{"channels",channels},{"config_revision",config_revision},{"synthetic",true},
+            {"profile",Json::parse(serialize_profile(profile))},
             {"acquisition_duration_ns",options.acquisition.duration.count()}};
     }
     void cleanup() {
@@ -119,6 +127,7 @@ struct TelemetryServer::Impl {
                     if (!next) break;
                     samples.push_back(protocol::measurement(*next));
                 }
+                for (auto& sample : samples) sample["config_revision"] = config_revision;
                 auto message = samples.size() == 1 ? protocol::envelope("telemetry",{{"sample",samples[0]}},current_session) :
                     protocol::envelope("telemetry_batch",{{"samples",samples}},current_session);
                 if (!queue(std::move(message),stop,true)) break;
@@ -138,10 +147,35 @@ struct TelemetryServer::Impl {
             throw protocol::ProtocolError("duplicate_request", "Request ID was already used on this connection");
         requests.push_back(id); if (requests.size() > 256) requests.pop_front();
         const auto name = j["payload"]["name"].get<std::string>();
-        if (!j["payload"]["arguments"].empty()) throw protocol::ProtocolError("unsupported_arguments", "These commands take no arguments");
+        if (name != "configure_profile" && !j["payload"]["arguments"].empty())
+            throw protocol::ProtocolError("unsupported_arguments", "This command takes no arguments");
         if (j["session_id"] != session) throw protocol::ProtocolError("stale_session", "Resynchronize session before sending commands");
         Json result = Json::object();
-        if (name == "start") {
+        if (name == "configure_profile") {
+            if (acquisition && (acquisition->state() == AcquisitionState::running ||
+                acquisition->state() == AcquisitionState::paused || !consumer_done.load()))
+                throw protocol::ProtocolError("invalid_transition", "Stop acquisition and wait for stream drain before applying configuration");
+            const auto& args = j["payload"]["arguments"];
+            if (args.size() != 2 || !args.contains("profile") || !args.contains("expected_revision") ||
+                !args["expected_revision"].is_number_integer() || args["expected_revision"] != config_revision)
+                throw protocol::ProtocolError("configuration_conflict", "Expected current configuration revision and a profile");
+            try {
+                const auto profile_bytes = args["profile"].dump();
+                if (profile_bytes.size() > 262144) throw std::invalid_argument("Managed profile exceeds 256 KiB");
+                std::istringstream input(profile_bytes);
+                auto candidate = load_profile(input);
+                Acquisition check(candidate,options.acquisition); // Validate scheduling bounds before committing.
+                if (consumer.joinable()) consumer.join();
+                acquisition.reset();
+                profile = std::move(candidate); session=nullptr; ++config_revision;
+                result={{"config_revision",config_revision},{"profile",Json::parse(serialize_profile(profile))}};
+            } catch (const std::exception& error) {
+                const std::string detail=error.what();
+                throw protocol::ProtocolError("invalid_configuration", detail.size() <= 200 ? detail : "Invalid profile (validation details exceed protocol limit)");
+            }
+        } else if (name == "start") {
+            if (std::none_of(profile.sensors.begin(),profile.sensors.end(),[](const auto& s) { return s.enabled; }))
+                throw protocol::ProtocolError("invalid_configuration", "Enable at least one sensor before Start");
             if (acquisition && (acquisition->state() == AcquisitionState::running || acquisition->state() == AcquisitionState::paused || !consumer_done.load()))
                 throw protocol::ProtocolError("invalid_transition", "Acquisition is active or still draining");
             if (consumer.joinable()) consumer.join();
@@ -181,7 +215,13 @@ struct TelemetryServer::Impl {
                 consumer_done.store(true);
                 throw;
             }
-        } else send(std::move(ack));
+        } else {
+            send(std::move(ack));
+            if (name == "configure_profile") {
+                send(protocol::envelope("sensor_metadata",metadata(),session));
+                send(protocol::envelope("status",{{"connection","connected"},{"state","ready"},{"stream_drained",true}},session));
+            }
+        }
     }
     void client(SOCKET socket, std::stop_token stop) {
         protocol::LineFramer framer;
@@ -218,8 +258,8 @@ struct TelemetryServer::Impl {
                                 if (std::find(versions.begin(),versions.end(),Json(1)) == versions.end())
                                     throw protocol::ProtocolError("unsupported_version", "No shared protocol version");
                                 handshaken = true;
-                                send(protocol::envelope("hello_ack",{{"version",1},{"capabilities",{"start","pause","resume","stop","statistics","metadata","status"}},
-                                    {"max_frame_bytes",protocol::max_frame_bytes},{"config_revision",0},{"future_controls",Json::array()}}));
+                                send(protocol::envelope("hello_ack",{{"version",1},{"capabilities",{"start","pause","resume","stop","statistics","metadata","status","configure_profile"}},
+                                    {"max_frame_bytes",protocol::max_frame_bytes},{"config_revision",config_revision},{"future_controls",Json::array()}}));
                                 send(protocol::envelope("sensor_metadata",metadata()));
                                 send(protocol::envelope("status",{{"connection","connected"},{"state","ready"}}));
                             } else if (!handshaken) throw protocol::ProtocolError("handshake_required", "Send hello before other messages");

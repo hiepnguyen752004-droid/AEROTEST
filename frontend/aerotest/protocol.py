@@ -37,6 +37,11 @@ def number(value: object) -> bool:
 
 def validate_channel(channel: dict) -> None:
     require(isinstance(channel, dict), "Channel must be an object")
+    if "enabled" in channel:
+        require(type(channel["enabled"]) is bool, "Invalid channel enable state")
+    for key in ("range_min", "range_max", "warning_min", "warning_max"):
+        if key in channel:
+            require(channel[key] is None or number(channel[key]), "Invalid channel range/threshold")
     for key in ("sensor_id", "name", "kind", "unit", "value_type"):
         require(text(channel.get(key)), f"Invalid channel {key}")
     for key in ("frame", "role", "reference", "angle_convention", "model_version"):
@@ -60,6 +65,8 @@ def validate_sample(sample: dict) -> None:
     require(isinstance(findings, dict), "Missing findings")
     require(all(type(findings.get(key)) is bool for key in FINDINGS)
             and natural(findings.get("missing_before")), "Invalid findings")
+    if "out_of_range" in findings:
+        require(type(findings["out_of_range"]) is bool, "Invalid range finding")
     require("value" in sample, "Missing value")
     value = sample["value"]
     if value is None:
@@ -108,6 +115,10 @@ def validate(message: dict) -> None:
     elif kind == "ack":
         require(text(message.get("request_id")) and text(payload.get("name")) and text(payload.get("state"))
                 and isinstance(payload.get("result"), dict), "Invalid acknowledgment")
+        if payload["name"] == "configure_profile":
+            result = payload["result"]
+            require(natural(result.get("config_revision")) and isinstance(result.get("profile"), dict), "Invalid configuration acknowledgment")
+            validate_profile_document(result["profile"])
     elif kind == "error":
         require(text(payload.get("code")) and text(payload.get("detail")) and type(payload.get("fatal")) is bool,
                 "Invalid error")
@@ -120,6 +131,10 @@ def validate(message: dict) -> None:
         for sample in samples:
             validate_sample(sample)
     elif kind == "sensor_metadata":
+        if "profile" in payload:
+            validate_profile_document(payload["profile"])
+        if "config_revision" in payload:
+            require(natural(payload["config_revision"]), "Invalid catalog revision")
         if "acquisition_duration_ns" in payload:
             require(type(payload["acquisition_duration_ns"]) is int and
                     0 < payload["acquisition_duration_ns"] <= 86400000000000, "Invalid acquisition duration")
@@ -136,6 +151,14 @@ def validate(message: dict) -> None:
         require(type(payload.get("reply")) is bool, "Invalid heartbeat")
     else:
         raise ProtocolError("invalid_message", "Unknown message type")
+
+
+def validate_profile_document(profile):
+    from aerotest.profiles import upgrade_profile
+    try:
+        upgrade_profile(profile)
+    except (ValueError, TypeError, KeyError, AttributeError) as error:
+        raise ProtocolError("invalid_message", f"Invalid profile document: {error}") from error
 
 
 def envelope(kind: str, payload: dict, session_id: str | None = None) -> dict:

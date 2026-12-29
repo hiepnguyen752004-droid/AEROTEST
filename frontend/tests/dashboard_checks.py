@@ -70,7 +70,8 @@ def main():
             assert work.graph.width() <= work.width()
             assert work._columns <= 3
             assert window.navigation.modules.count() == 11
-            assert not window.navigation.modules.item(1).flags().value
+            assert window.navigation.modules.item(1).flags().value
+            assert not window.navigation.modules.item(2).flags().value
             assert window.devicePixelRatioF() >= 1.5
         elif mode == "refinement":
             from aerotest.display_units import DisplayUnits

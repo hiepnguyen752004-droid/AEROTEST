@@ -8,6 +8,7 @@ from aerotest.telemetry_client import TelemetryClient
 
 class DashboardController(QObject):
     controls_changed = Signal()
+    configuration_finished = Signal(bool, dict)
 
     def __init__(self, client: TelemetryClient, model: DashboardModel, parent: QObject | None = None):
         super().__init__(parent)
@@ -33,17 +34,30 @@ class DashboardController(QObject):
     def disconnect_backend(self) -> None:
         self.client.close()  # Phase 4 server stops the owning connection's acquisition.
 
-    def send(self, name: str) -> None:
+    def send(self, name: str, arguments: dict | None = None) -> bool:
         if self.pending or self.closing:
-            return
+            return False
         try:
-            request_id = self.client.command(name)
+            request_id = self.client.command(name, arguments)
             self.pending[request_id] = name
             if name != "statistics":
                 self.model.event("COMMAND", f"Requested {name}; waiting for acknowledgment")
         except ProtocolError as error:
             self._error({"code": error.code, "detail": str(error)})
+            return False
         self.controls_changed.emit()
+        return True
+
+    def can_configure(self) -> bool:
+        return (self.model.connection == "connected" and not self.pending and not self.closing and
+                "configure_profile" in self.client.capabilities and (self.model.acquisition == "ready" or
+                (self.model.acquisition in ("stopped", "completed", "failed") and self.model.stream_drained)))
+
+    def configure_profile(self, profile: dict) -> bool:
+        if not self.can_configure():
+            self.configuration_finished.emit(False, {"code": "not_ready", "detail": "Connect, Stop and wait for stream drain / pending command completion before applying."})
+            return False
+        return self.send("configure_profile", {"expected_revision": self.model.config_revision, "profile": profile})
 
     def _connection(self, state: str) -> None:
         self.model.connection = state
@@ -54,6 +68,7 @@ class DashboardController(QObject):
             self.model.begin_session(None)
             self.model.catalog([])
             self.model.statistics = {}
+            self.model.active_profile = None
         if state != "connected":
             self.model.acquisition = "unknown"
         self.controls_changed.emit()
@@ -62,6 +77,8 @@ class DashboardController(QObject):
         kind, payload = message["type"], message["payload"]
         if kind == "sensor_metadata":
             self.model.duration_ns = payload.get("acquisition_duration_ns")
+            self.model.active_profile = payload.get("profile")
+            self.model.config_revision = payload.get("config_revision", 0)
             self.model.catalog(payload["channels"])
         elif kind in ("telemetry", "telemetry_batch"):
             self.model.ingest(message["session_id"], [payload["sample"]] if kind == "telemetry" else payload["samples"])
@@ -76,14 +93,24 @@ class DashboardController(QObject):
                 self.controls_changed.emit()
 
     def _finished(self, request_id: str, message: dict) -> None:
-        self.pending.pop(request_id, None)
+        command = self.pending.pop(request_id, None)
         if message["type"] == "ack":
             payload = message["payload"]
             if payload["name"] == "start":
                 self.model.begin_session(message["session_id"])
+            if payload["name"] == "configure_profile":
+                result = payload["result"]
+                self.model.begin_session(None)
+                self.model.active_profile = result["profile"]
+                self.model.config_revision = result["config_revision"]
+                self.model.display.system = result["profile"].get("display_units", self.model.display.system)
+                self.model.catalog([])
+                self.configuration_finished.emit(True, result)
             self.model.set_acquisition(payload["state"])
             if payload["name"] == "statistics":
                 self.model.statistics = payload["result"]
+        elif command == "configure_profile":
+            self.configuration_finished.emit(False, message["payload"])
         self.controls_changed.emit()
 
     def _error(self, error: dict) -> None:

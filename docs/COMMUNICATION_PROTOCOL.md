@@ -1,5 +1,32 @@
 # Phase 4 local communication
 
+## Phase 6 additive configuration contract
+
+Wire schema version remains 1. `hello_ack.capabilities` adds `configure_profile`.
+Its arguments are exactly `{profile: <schema 1 or 2 document>, expected_revision: N}`.
+Running/paused/draining commands are rejected with `invalid_transition`; a stale
+revision gives `configuration_conflict`; profile, environment, ranges or scheduling
+violations give `invalid_configuration`. No partial apply occurs on validation failure.
+Success resets the session to null/ready, increments the server-lifetime revision,
+and returns ACK result `{profile, config_revision}`, followed by catalog and ready
+status. The existing client updates its session from ACK and never replays commands.
+
+Catalogs add the full accepted `profile`, current `config_revision` and per-channel
+`enabled`, raw ranges/thresholds and noise. Samples carry the committed revision;
+optional observed `findings.out_of_range` preserves source validity while affecting
+effective validity. Disabled records remain in the catalog but produce no samples.
+New scalar kinds use the existing shapes/units/metadata, not another telemetry path.
+The command is limited to 256 KiB profile documents; 1 MiB frames remain unchanged.
+Qt queued transmit bytes are now bounded at 2 MiB to accommodate these documents.
+Old catalogs without profile/configuration fields remain supported by the dashboard;
+Apply is unavailable when capability negotiation does not advertise it.
+
+See [PROFILE_MANAGEMENT.md](PROFILE_MANAGEMENT.md) and
+[profile-v2.schema.json](../schemas/profile-v2.schema.json) for authoritative semantics,
+validation, default ownership and the distinction between prescribed environmental
+indications and future physical calculations. Existing transport/lifecycle behavior
+described below remains in force except for these explicitly additive fields/bounds.
+
 Implemented for Windows x64 with C++20/MSVC Winsock and a widget-independent PySide6
 QtNetwork client. Only `127.0.0.1` is used. No dependency downloads or new packages
 are required beyond the existing project setup. This is synthetic instrumentation,

@@ -11,7 +11,10 @@
 namespace aerotest {
 using SimulationTime = std::chrono::nanoseconds;
 enum class SensorKind { altitude, airspeed, engine_rpm, temperature, pressure,
-                        fuel_level, accelerometer, gyroscope, gps_status };
+                        fuel_level, accelerometer, gyroscope, gps_status,
+                        ias, tas, groundspeed, wind_speed, wind_direction,
+                        headwind, tailwind, crosswind, outside_air_temperature,
+                        altimeter_setting, gust_speed };
 enum class Validity { valid, missing, invalid };
 enum class InjectedFault { none, missing, invalid };
 using MeasurementValue = std::variant<double, Eigen::Vector3d, bool>;
@@ -25,9 +28,10 @@ struct ValidationFindings {
     bool invalid_metadata{};
     bool invalid_payload{};
     std::uint64_t missing_before{};
+    bool out_of_range{};
     bool invalid() const noexcept {
         return duplicate_sequence || invalid_timestamp || non_finite ||
-               unknown_sensor || invalid_metadata || invalid_payload;
+               unknown_sensor || invalid_metadata || invalid_payload || out_of_range;
     }
 };
 

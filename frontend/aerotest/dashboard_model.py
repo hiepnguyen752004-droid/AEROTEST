@@ -50,6 +50,8 @@ class DashboardModel:
         self.display = DisplayUnits()
         self.duration_ns: int | None = None
         self.last_error = ""
+        self.active_profile: dict | None = None
+        self.config_revision = 0
 
     def status_text(self) -> str:
         if self.connection != "connected":
@@ -66,6 +68,8 @@ class DashboardModel:
 
     def freshness(self, key: str, now: float | None = None) -> str:
         quality = self.quality(key, now)
+        if quality == "disabled":
+            return "Disabled · no acquisition"
         if quality == "awaiting data":
             return "Awaiting data"
         if quality.startswith("stale"):
@@ -76,6 +80,19 @@ class DashboardModel:
         self.event_number += 1
         stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         self.events.append((self.event_number, stamp, severity, detail[:500]))
+
+    def warning_status(self, key: str) -> str:
+        state = self.channels[key]
+        if not state.sample or state.sample["value"] is None:
+            return ""
+        value = state.sample["value"]
+        values = value if isinstance(value, list) else [value]
+        lower, upper = state.metadata.get("warning_min"), state.metadata.get("warning_max")
+        if lower is not None and any(x < lower for x in values):
+            return "warning below threshold"
+        if upper is not None and any(x > upper for x in values):
+            return "warning above threshold"
+        return ""
 
     def catalog(self, channels: list[dict]) -> None:
         previous = self.channels
@@ -116,6 +133,9 @@ class DashboardModel:
             return
         now = time.monotonic() if now is None else now
         for sample in samples:
+            if self.active_profile is not None and sample["config_revision"] != self.config_revision:
+                self.event("WARNING", "Ignored telemetry from a different configuration revision")
+                continue
             key = sample["channel"]["sensor_id"]
             if key not in self.channels:
                 if len(self.channels) >= self.MAX_CHANNELS:
@@ -152,6 +172,8 @@ class DashboardModel:
 
     def quality(self, key: str, now: float | None = None) -> str:
         state = self.channels[key]
+        if not state.metadata.get("enabled", True):
+            return "disabled"
         if state.sample is None:
             return "awaiting data"
         now = time.monotonic() if now is None else now

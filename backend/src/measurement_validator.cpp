@@ -22,11 +22,19 @@ ValidationFindings MeasurementValidator::validate(Measurement& m) {
         auto& state = found->second;
         const auto& c = state.config.channel;
         f.invalid_metadata = m.channel.kind != c.kind || m.channel.unit != c.unit ||
-                             m.channel.frame != c.frame || m.channel.name != c.name;
+                             m.channel.frame != c.frame || m.channel.name != c.name || !state.config.enabled;
         f.invalid_timestamp = f.invalid_timestamp || (state.last && m.timestamp <= *state.last) ||
             m.timestamp.count() % state.config.interval.count() != 0;
         if (!f.invalid_timestamp && !f.duplicate_sequence) state.last = m.timestamp;
         if (m.value) {
+            const auto outside = [&](double x) {
+                return (state.config.range_min && x < *state.config.range_min) ||
+                       (state.config.range_max && x > *state.config.range_max);
+            };
+            if (const auto x = std::get_if<double>(&*m.value)) f.out_of_range = outside(*x);
+            else if (const auto v = std::get_if<Eigen::Vector3d>(&*m.value))
+                f.out_of_range = outside(v->x()) || outside(v->y()) || outside(v->z());
+            else f.out_of_range = outside(std::get<bool>(*m.value) ? 1.0 : 0.0);
             const bool type_ok = is_vector(c.kind) ? std::holds_alternative<Eigen::Vector3d>(*m.value) :
                 c.kind == SensorKind::gps_status ? std::holds_alternative<bool>(*m.value) :
                 std::holds_alternative<double>(*m.value);

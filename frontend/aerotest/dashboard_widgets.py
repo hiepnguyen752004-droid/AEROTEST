@@ -66,8 +66,8 @@ class Navigation(QWidget):
         self.modules.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.modules.setAccessibleName("Application navigation")
         for title, phase in self.MODULES:
-            item = QListWidgetItem(title if phase == 5 else f"{title}\nPhase {phase} · planned")
-            if phase != 5:
+            item = QListWidgetItem(title if phase in (5, 6) else f"{title}\nPhase {phase} · planned")
+            if phase not in (5, 6):
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
                 item.setForeground(QColor("#899bb3"))
             self.modules.addItem(item)
@@ -115,9 +115,12 @@ class MeasurementCard(QFrame):
     def refresh(self, model: DashboardModel, key: str) -> None:
         state = model.channels[key]
         quality = model.quality(key)
+        warning = model.warning_status(key)
+        if warning:
+            quality += f" · {warning}"
         self.value.setText(model.display.format(state.sample["value"], state.metadata) if state.sample else "—")
         self.unit.setText(model.display.spec(state.metadata).unit)
-        color = "#f2ba72" if "stale" in quality or "missing" in quality else "#f08a93" if "invalid" in quality else "#82d6c6"
+        color = "#f2ba72" if "stale" in quality or "missing" in quality or warning else "#f08a93" if "invalid" in quality else "#82d6c6"
         self.quality.setText(quality.upper())
         self.quality.setStyleSheet(f"color: {color};")
         if state.sample:
@@ -128,7 +131,11 @@ class MeasurementCard(QFrame):
                             f"Freshness: {model.freshness(key)}\n"
                             f"Source: {state.sample['source_validity']}\nFault: {state.sample['injected_fault']}\n"
                             f"Model: {state.metadata.get('model_version', 'unspecified')}\n"
-                            f"Dependencies: {', '.join(state.metadata.get('dependencies', [])) or 'none declared'}")
+                            f"Dependencies: {', '.join(state.metadata.get('dependencies', [])) or 'none declared'}\n"
+                            f"Configured range: {model.display.format(state.metadata.get('range_min'), state.metadata)} .. "
+                            f"{model.display.format(state.metadata.get('range_max'), state.metadata)} {self.unit.text()}\n"
+                            f"Warning thresholds: {model.display.format(state.metadata.get('warning_min'), state.metadata)} .. "
+                            f"{model.display.format(state.metadata.get('warning_max'), state.metadata)} {self.unit.text()}")
         else:
             self.stamp.setText(key)
             self.setToolTip(f"{key} · Awaiting data\nRaw unit: {state.metadata['unit']}")
@@ -205,6 +212,8 @@ class TelemetryPlot(QWidget):
         self.channel.blockSignals(True)
         self.channel.clear()
         for key, state in model.channels.items():
+            if not state.metadata.get("enabled", True):
+                continue
             self.channel.addItem(f"{state.metadata['name']} [{model.display.spec(state.metadata).unit}]", key)
         self.channel.setCurrentIndex(max(0, self.channel.findData(previous)))
         self.channel.blockSignals(False)
@@ -268,6 +277,9 @@ class DashboardWorkspace(QWidget):
         header.addStretch()
         header.addWidget(label("SYNTHETIC / LOCAL", "badge"))
         layout.addLayout(header)
+        self.active_profile = label("Aircraft: unavailable until backend connection", "section")
+        self.active_profile.setWordWrap(True)
+        layout.addWidget(self.active_profile)
         display_row = QHBoxLayout()
         self.units = QComboBox()
         self.units.addItems(DisplayUnits.SYSTEMS)

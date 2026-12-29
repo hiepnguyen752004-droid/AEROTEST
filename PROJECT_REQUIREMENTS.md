@@ -30,6 +30,15 @@ Avoid unnecessary dependencies and duplicated implementations.
 
 ## 3. Aircraft Profile Management
 
+Phase 6 implementation (2026-12-28): aircraft JSON CRUD/import/export/duplication,
+educational category presets, active backend profile application, per-profile
+sensor/environment defaults and manually prescribed independent air-data channels
+are implemented. The version 2 schema, units, bounds and configuration ownership are
+documented in [PROFILE_MANAGEMENT.md](docs/PROFILE_MANAGEMENT.md). Existing schema 1
+profiles remain supported. Phase 6 settings apply only after acquisition stops/drains;
+continuous runtime targets, coordinated environmental behavior and flight scenarios
+remain Phase 7. No new physical air-data/atmosphere model is implied.
+
 Create a configurable aircraft profile management system that supports generic aircraft categories, including:
 
 - Single-engine propeller aircraft.
@@ -584,6 +593,14 @@ Do not report a feature as completed unless its implementation has been verified
 If compilation or testing cannot be performed, explicitly report that limitation.
 
 ## 20. Additional Synthetic Aviation Instrumentation and Environment
+
+Phase 6 status (2026-12-28): independent manually prescribed IAS/TAS/groundspeed,
+wind, OAT, pressure, integer-hundredth altimeter settings and fixed gust indication
+are configurable and transmitted by the existing backend. This implements static
+configuration/presentation only. The calculated/coordinated behaviors and instrument
+suite described below retain their Phase 7/later ownership; no physical coupling
+or validated atmospheric solution is claimed. The current Phase 6 task explicitly
+authorizes these configuration extensions beyond the earlier documentation-only work.
 
 Status: aviation models and interactive instruments remain requirements/design only
 (2026-12-24). Phase 4 has implemented and tested generic transport capacity for future

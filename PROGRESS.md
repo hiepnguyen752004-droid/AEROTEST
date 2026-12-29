@@ -1,13 +1,166 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 through 5, including Phase 5.1 refinement, are implemented and verified on Windows x64.
-Phase 5.1 changes remain uncommitted on the existing branch;
+Phases 1 through 6, including Phase 5.1 refinement, are implemented and verified on Windows x64.
+Phase 6 changes remain uncommitted on the existing branch;
 no commit, branch change, merge or push was performed.
 
 ## Current Phase
-Phase 5.1 - Dashboard Refinement (complete).
-Phase 6 aircraft and sensor management remains the next development task.
+Phase 6 - Aircraft, Sensor and Environmental Management (complete).
+Phase 7 coordinated manual scenarios and environmental calculations is next; it has not been started.
+
+## Phase 6 implementation and verification (2026-12-28)
+
+Read AGENTS, project requirements, progress, README, architecture, roadmap, dashboard,
+sensor/protocol documentation and the existing source/tests before implementation.
+The authorized plan was to extend versioned profile configuration and existing
+sensor/DAQ contracts, add local CRUD/draft management and native pages, compose
+transactional ACK/revision handling into the existing transport/dashboard, then
+compile, regress, visually inspect and document. No new simulation engine,
+communication system, dependencies, operational guidance or Phase 7 dynamics were added.
+
+Implemented:
+
+- Dedicated Aircraft Management and Sensor Management navigation/pages while
+  preserving the existing dashboard shell, controls, graphs, units, statistics,
+  event logging, history bounds and Windows launcher.
+- Local JSON profile creation/editing/duplication/deletion/import/export, nine
+  configurable civilian educational category presets, name/identification,
+  engine type/count, default display units and profile-driven sensor availability.
+  Atomic saves use safe IDs under ignored data/local/profiles; imports/duplicates
+  receive new IDs. Saved defaults, editor checkpoints and active backend snapshots
+  are separate. Cancel restores the last loaded/saved/acknowledged checkpoint;
+  factory restore requires explicit Save/Apply. A deleted local record does not
+  silently destroy an active backend snapshot.
+- Strict profile schema 2 with environmental defaults, enabled channels, finite
+  per-sensor ranges and warning thresholds. Existing schema 1 files/CLI behavior
+  remain accepted and retain signals/seeds/noise/slopes/transforms. The initial
+  legacy profile is immediately editable and its current values visible on Sensor
+  Management without first replacing it; migration changes no backend state until ACK.
+- Reusable environmental/numeric controls for wind from-direction, wind speed,
+  OAT, raw pressure, separate altimeter setting in inHg/hPa, independent headwind/
+  tailwind/crosswind presets and optional fixed gust indication. Integer hundredths
+  retain settings 29.92/29.95/30.05. Numeric editors retain original raw precision
+  unless edited; source units and converted input units are explicit.
+- Separate prescribed IAS, TAS, groundspeed, wind/component, OAT, setting and fixed
+  gust scalar kinds using the original SyntheticSensor implementation. No physical
+  coupling, ISA/density/wind-vector calculations, attitude integration, scripted
+  phases or runtime target control. Altitude is unchanged by setting edits.
+- Sensor name, baseline, XYZ/Boolean value, enabled state, sampling frequency,
+  noise, range and threshold editing; channel add/remove; draft/apply/cancel paths.
+  Existing scheduler skips disabled sensors; all-disabled Start is rejected.
+  Configured validation ranges detect post-noise out_of_range without overwriting
+  source validity or values. Advisory warning thresholds are distinct from validity
+  and freshness. Raw ranges/noise/threshold units are labeled; cards show converted
+  limits in tooltips and preserve live/held/stale semantics.
+- Existing wire schema 1 capability `configure_profile` with expected revision,
+  complete candidate validation and acquisition scheduling-bound checks before
+  idle/drained snapshot replacement. ACK then catalog/ready status, monotonic
+  server-lifetime revision in samples and catalogs, session/history reset on accepted
+  configuration, stale revision/invalid request rejection without partial mutation.
+  No worker-owned configuration is mutated while running or paused.
+- Managed profile limit 256 KiB; existing 1 MiB wire frame bound retained. Qt queued
+  TX bytes bounded at 2 MiB to accommodate full profiles. Existing socket, request,
+  command correlation, reconnect and acquisition components remain in use.
+- Updated requirements, roadmap, architecture, schema, communication, dashboard,
+  testing and management documentation with ownership, units, validation and Phase 7
+  boundaries. The original startup profile remains the nine-channel demo; category
+  creation or adding channels declares the new instruments explicitly.
+
+Verification actually executed using the existing MSVC/CMake/Eigen and Python 3.14.2 venv:
+
+| Check | Result |
+| --- | --- |
+| Standard Debug build / CTest | Passed; 54/54, including all 52 previous tests |
+| Isolated Release build / CTest | Passed; 54/54, same compiler/options/cached dependencies |
+| Full Python suite against Debug | 133/133 passed, including all 90 previous checks |
+| Full Python suite against Release | 133/133 passed |
+| New Python profile/configuration coverage | 43/43: categories, JSON CRUD/round trips, schema and environment/sensor validation, exact settings, units, real TCP ACK/revisions/rejections, disabled/over-scheduled configuration, warnings, malformed ACKs and schemas |
+| Actual native GUI/backend acceptance | Passed against Debug and isolated Release; legacy/current readings, create/save/Apply ACK, environment units, scalar/XYZ/Boolean edits, disabled channels, profile switching, dynamic dashboard and 960×640 resizing |
+| Graphical verification | Inspected native QWidget captures of Aircraft, Environment, Prescribed instruments, live dashboard, Sensor editor/table and compact right/lower details; reachable validity/freshness/threshold columns |
+| Existing Windows batch launcher smoke | Start-AeroTest.cmd --port 0 --smoke-test exit 0; native window visibility/event loop/normal closure and owned shutdown preserved |
+| Python syntax / dependencies | compileall passed; pip check found no broken requirements |
+| Editor / whitespace | Problems API reported no errors; Git diff whitespace check passed |
+
+Native inspection found excessive decimals and incorrect generic units on raw
+sensor-limit editors. Fixed by using quantity-specific display precision with
+unedited raw-value retention, explicit raw units, and hiding inapplicable scalar/
+vector/Boolean rows. The first GUI integration test used exact equality for a
+feet-to-metres conversion and then checked between ACK and following metadata;
+it now uses a 1e-12 relative tolerance and waits for the catalog/render revision.
+A C++ local-shadow warning was corrected; final builds emitted no compiler warnings.
+One stale initial editor diagnostic in the profile test cleared after compilation;
+the final Problems check is clean. No executed test failure remains unresolved.
+
+Build/environment limitations and remaining technical work:
+
+- A pre-existing standard Release backend (PID 43624, port 45454, original managed
+  launcher session) locks its executable. It was inspected read-only and left running.
+  Release verification used build/phase6 with the existing MSVC preset and cached
+  dependency sources. Standard Debug was successfully updated. The launcher chooses
+  the newest standard Debug/Release executable, so its smoke used the updated Debug.
+  Close the old Release session before rebuilding that normal path; do not treat its
+  still-running binary as updated by this work.
+- Task API returned No invocation context; the same CMake commands ran directly.
+  Approved execution was required for installed Windows SDK/base Python access.
+  The environment tool's unrelated editor settings edit was reverted. No packages
+  or compilers were installed/upgraded; no branch/commit/merge/push was performed.
+- Configuration requires Stop/drain, not paused/live mutation. Fixed independent
+  gust indication and manual component presets are not coordinated environmental
+  behavior. Wind-vector/atmospheric/IAS-TAS mathematics, timed gusts, full Manual Test
+  Mode and scripted scenario transitions remain Phase 7 or their later owning phases.
+- Active configuration is server-memory state; local defaults persist in JSON but
+  are not automatically reapplied after server restart. Telemetry recording remains
+  Phase 8. Phase 6 adds no database or replay persistence.
+- Compact pages intentionally use table/editor/workspace scrolling. Native QTest/
+  QWidget inspection is not OS mouse-gesture certification. No 256-channel load,
+  long-duration soak, concurrent multi-editor library merge, forced crash/atomic-disk
+  durability or physical multi-monitor DPI-transition certification was performed.
+
+Files created:
+
+- [profiles.py](frontend/aerotest/profiles.py): profile validation, factory presets,
+  explicit legacy migration and atomic JSON repository.
+- [configuration_widgets.py](frontend/aerotest/configuration_widgets.py): reusable
+  precision-preserving measurement inputs and EnvironmentPanel.
+- [management.py](frontend/aerotest/management.py): ProfileDraft and functional
+  AircraftManagement/SensorManagement pages.
+- [test_profiles.py](frontend/tests/test_profiles.py),
+  [management_checks.py](frontend/tests/management_checks.py)
+- [profile-v2.schema.json](schemas/profile-v2.schema.json),
+  [PROFILE_MANAGEMENT.md](docs/PROFILE_MANAGEMENT.md)
+
+Files modified:
+
+- [measurement.hpp](backend/include/aerotest/measurement.hpp),
+  [profile.hpp](backend/include/aerotest/profile.hpp), [sensor.hpp](backend/include/aerotest/sensor.hpp)
+- [acquisition.cpp](backend/src/acquisition.cpp), [measurement.cpp](backend/src/measurement.cpp),
+  [measurement_validator.cpp](backend/src/measurement_validator.cpp), [profile.cpp](backend/src/profile.cpp),
+  [protocol.cpp](backend/src/protocol.cpp), [sensor.cpp](backend/src/sensor.cpp),
+  [telemetry_server.cpp](backend/src/telemetry_server.cpp), [profile_test.cpp](backend/tests/profile_test.cpp)
+- [dashboard_controller.py](frontend/aerotest/dashboard_controller.py),
+  [dashboard_model.py](frontend/aerotest/dashboard_model.py),
+  [dashboard_widgets.py](frontend/aerotest/dashboard_widgets.py),
+  [display_units.py](frontend/aerotest/display_units.py), [gui.py](frontend/aerotest/gui.py),
+  [protocol.py](frontend/aerotest/protocol.py), [telemetry_client.py](frontend/aerotest/telemetry_client.py),
+  [dashboard_checks.py](frontend/tests/dashboard_checks.py),
+  [communication-v1.schema.json](schemas/communication-v1.schema.json)
+- [README.md](README.md), [PROGRESS.md](PROGRESS.md), [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md),
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md), [ROADMAP.md](docs/ROADMAP.md),
+  [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md), [DASHBOARD.md](docs/DASHBOARD.md),
+  [TESTING.md](docs/TESTING.md)
+
+Isolated Release verification commands after configuration/build:
+
+```powershell
+& 'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe' --test-dir build/phase6 -C Release --output-on-failure
+$env:AEROTEST_BACKEND = (Resolve-Path build/phase6/backend/Release/aerotest_backend.exe).Path
+& .\.venv\Scripts\python.exe -m pytest -q
+& .\.venv\Scripts\python.exe frontend/tests/management_checks.py visual
+Remove-Item Env:AEROTEST_BACKEND
+```
+
+The sections below retain previous phase execution records and their historical status.
 
 ## Phase 5.1 implementation and verification (2026-12-27)
 
