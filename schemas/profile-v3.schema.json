@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aerotest:profile:v3",
+  "title": "Aircraft configuration and instrumentation profile v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_id",
+    "name",
+    "identification",
+    "category",
+    "engine_type",
+    "engine_count",
+    "display_units",
+    "environment",
+    "sensors",
+    "specifications",
+    "engine_configuration",
+    "test_conditions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3,
+      "type": "integer"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "identification": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "category": {
+      "enum": [
+        "single_engine_propeller",
+        "multi_engine_propeller",
+        "turboprop",
+        "commercial_passenger",
+        "business_jet",
+        "cargo",
+        "helicopter",
+        "research_experimental",
+        "custom_educational"
+      ]
+    },
+    "engine_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "engine_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "display_units": {
+      "enum": [
+        "SI Engineering Units",
+        "Aviation Units"
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wind_direction_deg",
+        "wind_speed_mps",
+        "temperature_k",
+        "pressure_pa",
+        "gust_enabled",
+        "gust_speed_mps"
+      ],
+      "properties": {
+        "wind_direction_deg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360
+        },
+        "wind_speed_mps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "temperature_k": {
+          "type": "number",
+          "minimum": 173.15,
+          "maximum": 373.15
+        },
+        "pressure_pa": {
+          "type": "number",
+          "minimum": 10000,
+          "maximum": 120000
+        },
+        "gust_enabled": {
+          "type": "boolean"
+        },
+        "gust_speed_mps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "sensors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/sensor"
+      }
+    },
+    "specifications": {
+      "additionalProperties": false,
+      "properties": {
+        "weight_kg": {
+          "maximum": 1000000,
+          "type": "number",
+          "minimum": 0.001
+        },
+        "fuel_capacity_l": {
+          "maximum": 1000000,
+          "type": "number",
+          "minimum": 0.001
+        },
+        "fuel_consumption_lph": {
+          "maximum": 1000000,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "type": "object",
+      "required": [
+        "weight_kg",
+        "fuel_capacity_l",
+        "fuel_consumption_lph"
+      ]
+    },
+    "engine_configuration": {
+      "additionalProperties": false,
+      "properties": {
+        "rated_horsepower": {
+          "maximum": 1000000,
+          "type": "number",
+          "minimum": 0
+        },
+        "rpm_max": {
+          "maximum": 100000,
+          "type": "number",
+          "minimum": 0
+        },
+        "rpm_min": {
+          "maximum": 100000,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "type": "object",
+      "required": [
+        "rated_horsepower",
+        "rpm_min",
+        "rpm_max"
+      ]
+    },
+    "test_conditions": {
+      "additionalProperties": false,
+      "properties": {
+        "altimeter_centi_inhg": {
+          "maximum": 3500,
+          "type": "integer",
+          "minimum": 2500
+        },
+        "engine_rpm": {
+          "maximum": 100000,
+          "type": "number",
+          "minimum": 0
+        },
+        "heading_deg": {
+          "exclusiveMaximum": 360,
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "altitude_m": {
+          "maximum": 20000,
+          "type": "number",
+          "minimum": -500
+        }
+      },
+      "type": "object",
+      "required": [
+        "altitude_m",
+        "engine_rpm",
+        "heading_deg",
+        "altimeter_centi_inhg"
+      ]
+    }
+  },
+  "$defs": {
+    "triple": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "number"
+      }
+    },
+    "signal": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/triple"
+        }
+      ]
+    },
+    "sensor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "unit",
+        "interval_ns",
+        "seed",
+        "baseline",
+        "enabled",
+        "range_min",
+        "range_max"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "kind": {
+          "enum": [
+            "altitude",
+            "airspeed",
+            "engine_rpm",
+            "temperature",
+            "pressure",
+            "fuel_level",
+            "accelerometer",
+            "gyroscope",
+            "gps_status",
+            "ias",
+            "tas",
+            "groundspeed",
+            "wind_speed",
+            "wind_direction",
+            "headwind",
+            "tailwind",
+            "crosswind",
+            "outside_air_temperature",
+            "altimeter_setting",
+            "gust_speed"
+          ]
+        },
+        "unit": {
+          "enum": [
+            "m",
+            "m/s",
+            "rad/s",
+            "K",
+            "Pa",
+            "1",
+            "m/s^2",
+            "deg",
+            "inHg"
+          ]
+        },
+        "interval_ns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854775807
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "baseline": {
+          "$ref": "#/$defs/signal"
+        },
+        "slope": {
+          "$ref": "#/$defs/signal"
+        },
+        "transform": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/triple"
+          }
+        },
+        "noise_stddev": {
+          "type": "number",
+          "minimum": 0
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "range_min": {
+          "type": "number"
+        },
+        "range_max": {
+          "type": "number"
+        },
+        "warning_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "warning_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "missing_probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "invalid_probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "forced_fault": {
+          "enum": [
+            "none",
+            "missing",
+            "invalid"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "accelerometer",
+                  "gyroscope"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "baseline": {
+                "$ref": "#/$defs/triple"
+              },
+              "slope": {
+                "$ref": "#/$defs/triple"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "baseline": {
+                "type": "number"
+              },
+              "slope": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

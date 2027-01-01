@@ -52,6 +52,7 @@ Json parse(std::string_view line) {
     } catch (const Json::exception&) { throw ProtocolError("malformed_json", "Invalid JSON document"); }
 }
 void validate_channel(const Json& c) {
+    if (c.contains("access")) require(c["access"] == "read_only", "Instrumentation measurements must be read-only");
     if (c.contains("enabled")) require(c["enabled"].is_boolean(), "Invalid channel enable state");
     for (const auto* key : {"range_min","range_max","warning_min","warning_max"})
         if (c.contains(key)) require(c[key].is_null() || number(c[key]), "Invalid channel range/threshold");
@@ -154,8 +155,8 @@ std::string encode(const Json& j) {
 Json channel(const ChannelMetadata& c) {
     return {{"sensor_id",c.sensor_id},{"name",c.name},{"kind",kind_name(c.kind)}, {"unit",c.unit},{"frame",c.frame},
         {"value_type",is_vector(c.kind) ? "vector3" : c.kind == SensorKind::gps_status ? "boolean" : "scalar"},
-        {"role","measurement"},{"reference","synthetic"},{"angle_convention",""},{"dependencies",Json::array()},
-        {"model_version","linear-synthetic-v1"}};
+        {"role",c.role},{"reference",c.reference},{"angle_convention",c.angle_convention},{"dependencies",c.dependencies},
+        {"model_version",c.model_version},{"access","read_only"}};
 }
 Json measurement(const Measurement& m) {
     Json v = nullptr;

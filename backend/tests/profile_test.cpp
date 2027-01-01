@@ -83,6 +83,62 @@ TEST(Profiles, ConfigurationBoundsEnableAndObservedRangeValidity) {
     p.sensors[0].range_max=20; p.sensors[0].warning_max=25;
     EXPECT_THROW(validate_profile(p),std::invalid_argument);
 }
+TEST(Profiles, VersionThreeConfigurationRoundTripAndValidation) {
+    auto p=parse(valid);
+    p.schema_version=3; p.profile_id="architecture"; p.identification="TEST";
+    p.category="custom_educational"; p.test_conditions.altitude_m=12;
+    p.sensors[0].range_min=-500; p.sensors[0].range_max=20000;
+    const auto encoded=serialize_profile(p);
+    EXPECT_EQ(serialize_profile(parse(encoded)),encoded);
+    auto j=nlohmann::json::parse(encoded);
+    for (auto heading : {nlohmann::json(nullptr),nlohmann::json(0),nlohmann::json(359.9)}) {
+        j["test_conditions"]["heading_deg"]=heading;
+        EXPECT_NO_THROW(parse(j.dump()));
+    }
+    j["test_conditions"]["heading_deg"]=360;
+    EXPECT_THROW(parse(j.dump()),std::invalid_argument);
+    j=nlohmann::json::parse(encoded);
+    j["specifications"]["weight_kg"]=0;
+    EXPECT_THROW(parse(j.dump()),std::invalid_argument);
+    j=nlohmann::json::parse(encoded);
+    j["test_conditions"]["engine_rpm"]=3001;
+    EXPECT_THROW(parse(j.dump()),std::invalid_argument);
+    j=nlohmann::json::parse(encoded);
+    j["environment"]["demonstration"]="tailwind";
+    EXPECT_THROW(parse(j.dump()),std::invalid_argument);
+}
+TEST(Profiles, RelativeWindRequiresHeadingAndHasOneAuthoritativeProjection) {
+    auto p=parse(valid);
+    p.schema_version=3; p.profile_id="wind"; p.identification="TEST";
+    p.category="custom_educational"; p.test_conditions.altitude_m=12;
+    p.sensors[0].range_min=-500; p.sensors[0].range_max=20000;
+    p.environment.wind_speed_mps=10;
+    for (auto kind : {SensorKind::headwind,SensorKind::tailwind,SensorKind::crosswind}) {
+        auto sensor=p.sensors[0];
+        sensor.channel={std::string(kind_name(kind)),std::string(kind_name(kind)),kind,"m/s",""};
+        sensor.baseline.setZero(); sensor.range_min=-200; sensor.range_max=200;
+        p.sensors.push_back(sensor);
+    }
+    Simulation unknown(p,SimulationTime(1));
+    unknown.next();
+    auto sample=unknown.next();
+    ASSERT_TRUE(sample); EXPECT_EQ(sample->validity,Validity::missing); EXPECT_FALSE(sample->value);
+    p.test_conditions.heading_deg=0;
+    for (double direction : {0.,90.,180.,270.,350.}) {
+        p.environment.wind_direction_deg=direction;
+        Simulation simulation(p,SimulationTime(1));
+        simulation.next();
+        auto head=simulation.next(); auto tail=simulation.next(); auto cross=simulation.next();
+        ASSERT_TRUE(head && tail && cross);
+        const auto h=std::get<double>(*head->value), t=std::get<double>(*tail->value), c=std::get<double>(*cross->value);
+        EXPECT_NEAR((h-t)*(h-t)+c*c,100.,1e-10);
+        EXPECT_DOUBLE_EQ(h*t,0);
+        EXPECT_EQ(head->channel.role,"derived_output");
+        if (direction == 90) EXPECT_DOUBLE_EQ(c,-10);
+    }
+    p.sensors[1].baseline.x()=2;
+    EXPECT_THROW(validate_profile(p),std::invalid_argument);
+}
 TEST(Profiles, RejectsMalformedMissingUnknownAndWrongTypedFields) {
     EXPECT_THROW(parse("{"), std::invalid_argument);
     EXPECT_THROW(parse("{}"), std::invalid_argument);

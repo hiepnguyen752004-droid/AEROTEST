@@ -37,6 +37,8 @@ def number(value: object) -> bool:
 
 def validate_channel(channel: dict) -> None:
     require(isinstance(channel, dict), "Channel must be an object")
+    if "access" in channel:
+        require(channel["access"] == "read_only", "Instrumentation measurements must be read-only")
     if "enabled" in channel:
         require(type(channel["enabled"]) is bool, "Invalid channel enable state")
     for key in ("range_min", "range_max", "warning_min", "warning_max"):

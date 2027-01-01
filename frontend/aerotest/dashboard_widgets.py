@@ -131,6 +131,7 @@ class MeasurementCard(QFrame):
                             f"Freshness: {model.freshness(key)}\n"
                             f"Source: {state.sample['source_validity']}\nFault: {state.sample['injected_fault']}\n"
                             f"Model: {state.metadata.get('model_version', 'unspecified')}\n"
+                            f"Role: {state.metadata.get('role', 'unspecified')} / read-only\n"
                             f"Dependencies: {', '.join(state.metadata.get('dependencies', [])) or 'none declared'}\n"
                             f"Configured range: {model.display.format(state.metadata.get('range_min'), state.metadata)} .. "
                             f"{model.display.format(state.metadata.get('range_max'), state.metadata)} {self.unit.text()}\n"

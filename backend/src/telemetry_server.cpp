@@ -94,7 +94,7 @@ struct TelemetryServer::Impl {
     Json metadata() const {
         auto channels = Json::array();
         for (const auto& s : profile.sensors) {
-            auto c = protocol::channel(s.channel);
+            auto c = protocol::channel(instrumentation_metadata(profile, s.channel));
             c["interval_ns"] = s.interval.count(); c["seed"] = s.seed; c["enabled"] = s.enabled;
             c["range_min"] = s.range_min ? Json(*s.range_min) : Json(nullptr);
             c["range_max"] = s.range_max ? Json(*s.range_max) : Json(nullptr);

@@ -1,6 +1,7 @@
 #pragma once
 #include "aerotest/profile.hpp"
 #include "aerotest/measurement_validator.hpp"
+#include "aerotest/instrumentation.hpp"
 #include <condition_variable>
 #include <deque>
 #include <exception>
@@ -51,6 +52,7 @@ private:
     std::vector<SimulationTime> due_;
     SimulationTime duration_;
     std::uint64_t sequence_{};
+    InstrumentationProcessor instrumentation_;
 };
 
 enum class AcquisitionState { ready, running, paused, stopped, completed, failed };

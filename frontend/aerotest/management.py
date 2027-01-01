@@ -2,14 +2,14 @@
 import copy
 from pathlib import Path
 import uuid
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Signal, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
     QLineEdit, QComboBox, QSpinBox, QCheckBox, QPushButton, QTabWidget, QScrollArea,
     QFileDialog, QMessageBox, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView)
-from aerotest.configuration_widgets import EnvironmentPanel, MeasurementInput
+from aerotest.configuration_widgets import EnvironmentPanel, MeasurementInput, TestConditionsPanel
 from aerotest.display_units import DisplayUnits, DisplaySpec
 from aerotest.profiles import (CATEGORIES, CHANNELS, ProfileRepository, default_profile,
-                              validate_profile, upgrade_profile, sensor_template, set_baseline)
+                              validate_profile, upgrade_profile, sensor_template, set_baseline, INSTRUMENT_OUTPUTS, RELATIVE_WIND)
 
 
 def scroll(widget):
@@ -77,17 +77,46 @@ class AircraftManagement(QWidget):
         self.units = QComboBox()
         self.units.addItems(DisplayUnits.SYSTEMS)
         for title, widget in [("Aircraft name", self.name), ("Identification", self.identification),
-            ("Category / new preset", self.category), ("Engine type", self.engine), ("Number of engines", self.engines),
+            ("Category / new preset", self.category),
             ("Default dashboard units", self.units)]:
             widget.setAccessibleName(title)
             form.addRow(title, widget)
-        self.tabs.addTab(scroll(form_page), "Aircraft")
+        self.specification_inputs = {}
+        for key, title, kind, unit in [("weight_kg", "Aircraft weight (configured mass)", "weight", "kg"),
+            ("fuel_capacity_l", "Fuel capacity", "fuel_capacity", "L"),
+            ("fuel_consumption_lph", "Nominal fuel consumption per hour", "fuel_consumption", "L/h")]:
+            field = MeasurementInput(kind, unit)
+            form.addRow(title, field)
+            self.specification_inputs[key] = field
+        self.supported = QLabel()
+        self.supported.setWordWrap(True)
+        form.addRow("Supported channels (edit on Sensor Management)", self.supported)
+        self.tabs.addTab(scroll(form_page), "Aircraft Specifications")
+        engine_page = QWidget()
+        engine_form = QFormLayout(engine_page)
+        engine_form.addRow("Engine type", self.engine)
+        engine_form.addRow("Number of engines", self.engines)
+        self.engine_inputs = {}
+        for key, title, kind, unit in [("rated_horsepower", "Rated power per engine (descriptive)", "rated_power", "hp"),
+            ("rpm_min", "Minimum engine RPM", "configured_rpm", "RPM"),
+            ("rpm_max", "Maximum engine RPM", "configured_rpm", "RPM")]:
+            field = MeasurementInput(kind, unit)
+            engine_form.addRow(title, field)
+            self.engine_inputs[key] = field
+        self.tabs.addTab(scroll(engine_page), "Engine Configuration")
+        self.test_conditions = TestConditionsPanel()
+        self.tabs.addTab(scroll(self.test_conditions), "Flight Test Conditions")
         self.environment = EnvironmentPanel()
-        self.tabs.addTab(scroll(self.environment), "Environment")
-        self.manual_page = QWidget()
-        self.manual_form = QFormLayout(self.manual_page)
+        self.tabs.addTab(scroll(self.environment), "Environmental Conditions")
         self.manual_inputs = {}
-        self.tabs.addTab(scroll(self.manual_page), "Prescribed instruments")
+        self.outputs = QTableWidget(0, 5)
+        self.outputs.setHorizontalHeaderLabels(["Backend output", "Value", "Unit", "Role / access", "Quality / freshness"])
+        self.outputs.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.outputs.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.outputs.horizontalHeader().setStretchLastSection(True)
+        self.tabs.addTab(self.outputs, "Read-only Instrumentation Outputs")
+        self.outputs.setToolTip("Backend synthetic measurements only. Indicated altitude currently uses the static altitude fixture without pressure correction. Remaining fuel is a measured fraction; nominal fuel consumption is descriptive.")
+        self.units.currentTextChanged.connect(self._units_changed)
         layout.addWidget(self.tabs, 1)
         row = QHBoxLayout()
         for title, action in [("Create", self.create), ("Duplicate", self.duplicate),
@@ -132,32 +161,31 @@ class AircraftManagement(QWidget):
         self.category.setCurrentIndex(self.category.findData(profile["category"]))
         self.engine.setText(profile["engine_type"])
         self.engines.setValue(profile["engine_count"])
+        self.units.blockSignals(True)
         self.units.setCurrentText(profile["display_units"])
+        self.units.blockSignals(False)
+        for key, field in self.specification_inputs.items():
+            field.set_value(profile["specifications"][key])
+        for key, field in self.engine_inputs.items():
+            field.set_value(profile["engine_configuration"][key])
         self.environment.load(profile)
-        while self.manual_form.rowCount():
-            self.manual_form.removeRow(0)
-        note = QLabel("Independent prescribed baselines; no air-data, atmosphere or engine coupling. "
-                      "Availability, ranges, noise, XYZ and Boolean channels are edited on Sensor Management.")
-        note.setWordWrap(True)
-        self.manual_form.addRow(note)
-        self.manual_inputs = {}
-        for sensor in profile["sensors"]:
-            if sensor["kind"] not in ("altitude", "airspeed", "ias", "tas", "groundspeed", "engine_rpm", "temperature", "fuel_level", "headwind", "tailwind", "crosswind"):
-                continue
-            field = MeasurementInput(sensor["kind"], sensor["unit"])
-            field.set_value(sensor["baseline"])
-            field.setEnabled(sensor["enabled"])
-            field.spin.setAccessibleName(sensor["name"])
-            self.manual_inputs[sensor["id"]] = field
-            self.manual_form.addRow(f"{sensor['name']} [{sensor['id']}]", field)
+        self.test_conditions.load(profile)
+        self._units_changed(profile["display_units"])
+        self.supported.setText(", ".join(f"{s['name']} ({'enabled' if s['enabled'] else 'disabled'})" for s in profile["sensors"]))
+
+    def _units_changed(self, system):
+        for field in [*self.specification_inputs.values(), *self.engine_inputs.values(),
+                      *self.test_conditions.fields.values(), *self.environment.fields.values()]:
+            if field is not self.test_conditions.fields["altimeter"]:
+                field.set_system(system)
 
     def collect(self):
         profile = copy.deepcopy(self.draft.profile)
         profile.update(name=self.name.text(), identification=self.identification.text(), category=self.category.currentData(),
                        engine_type=self.engine.text(), engine_count=self.engines.value(), display_units=self.units.currentText())
-        for sensor in profile["sensors"]:
-            if sensor["id"] in self.manual_inputs:
-                set_baseline(profile, sensor, self.manual_inputs[sensor["id"]].value())
+        profile["specifications"] = {key: field.value() for key, field in self.specification_inputs.items()}
+        profile["engine_configuration"] = {key: field.value() for key, field in self.engine_inputs.items()}
+        self.test_conditions.collect(profile)
         self.environment.collect(profile)
         validate_profile(profile)
         return profile
@@ -187,7 +215,7 @@ class AircraftManagement(QWidget):
             raise ValueError("Connect to a backend reporting its profile first")
         self.draft.replace(upgrade_profile(self.model.active_profile), checkpoint=True)
         self.draft.backend_origin = copy.deepcopy(self.model.active_profile)
-        self.feedback.setText("Acknowledged backend profile loaded as an editable draft; legacy schema 1 is explicitly migrated to schema 2.")
+        self.feedback.setText("Acknowledged backend profile loaded as an editable draft; legacy configuration is migrated to schema 3. Relative wind requires heading.")
 
     def duplicate(self):
         profile = self.repository.duplicate(self.collect())
@@ -228,7 +256,7 @@ class AircraftManagement(QWidget):
         path, _ = QFileDialog.getSaveFileName(self, "Export educational profile", "profile.json", "JSON profiles (*.json)")
         if path:
             self.repository.export_file(profile, path)
-            self.feedback.setText("Draft exported as profile schema 2 JSON.")
+            self.feedback.setText("Draft exported as profile schema 3 JSON.")
 
     def apply(self):
         profile = self.collect()
@@ -248,6 +276,20 @@ class AircraftManagement(QWidget):
         self.active.setText(f"Active backend aircraft: {profile['name']} · {profile.get('identification', 'legacy')} · revision {self.model.config_revision}"
                             if profile else "Active backend aircraft: unavailable; connect from Live Dashboard")
         self.apply_button.setEnabled(self.controller.can_configure())
+        states = [state for state in self.model.channels.values() if state.metadata["kind"] in INSTRUMENT_OUTPUTS]
+        self.outputs.setRowCount(len(states))
+        for row, state in enumerate(states):
+            c, sample = state.metadata, state.sample
+            missing_heading = c["kind"] in RELATIVE_WIND and (not profile or profile.get("test_conditions", {}).get("heading_deg") is None)
+            value = self.model.display.format(sample["value"], c) if sample and not missing_heading else "—"
+            quality = "Heading required" if missing_heading else self.model.quality(c["sensor_id"])
+            for col, text in enumerate([c["name"], value, self.model.display.spec(c).unit,
+                    f"{c['role'].replace('_', ' ').capitalize()} / read-only", quality + " · " + self.model.freshness(c["sensor_id"])]):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                item.setToolTip(text)
+                self.outputs.setItem(row, col, item)
+        self.outputs.resizeColumnsToContents()
 
 
 class SensorManagement(QWidget):
@@ -286,6 +328,9 @@ class SensorManagement(QWidget):
             form.addRow(f"Prescribed value {axis}", field)
         self.boolean = QCheckBox("Boolean value: fix available")
         form.addRow(self.boolean)
+        self.fixture_edit = QCheckBox("Advanced synthetic fixture editing (does not edit live measurements)")
+        self.fixture_edit.toggled.connect(self._fixture_access)
+        form.addRow(self.fixture_edit)
         self.noise = MeasurementInput("scalar", "1")
         self.minimum = MeasurementInput("scalar", "1")
         self.maximum = MeasurementInput("scalar", "1")
@@ -362,6 +407,20 @@ class SensorManagement(QWidget):
         self.warning_high.set_value(sensor.get("warning_max") if sensor.get("warning_max") is not None else sensor["range_max"])
         self.low_enabled.setChecked(sensor.get("warning_min") is not None)
         self.high_enabled.setChecked(sensor.get("warning_max") is not None)
+        self.fixture_edit.setChecked(False)
+        self._fixture_access()
+
+    def _fixture_access(self):
+        if not self.sensor.count():
+            return
+        kind = self.selected()["kind"]
+        relative = kind in RELATIVE_WIND
+        self.fixture_edit.setEnabled(kind in INSTRUMENT_OUTPUTS and not relative)
+        for i, field in enumerate(self.components):
+            values = self.selected()["baseline"]
+            active = i < (len(values) if isinstance(values, list) else 1) and kind != "gps_status"
+            field.setEnabled(active and not relative and (kind not in INSTRUMENT_OUTPUTS or self.fixture_edit.isChecked()))
+        self.noise.setEnabled(not relative)
 
     def stage(self):
         profile = copy.deepcopy(self.draft.profile)
@@ -378,7 +437,9 @@ class SensorManagement(QWidget):
             value = int(self.boolean.isChecked())
         if sensor["kind"] == "gust_speed":
             profile["environment"]["gust_enabled"] = sensor["enabled"]
-        set_baseline(profile, sensor, value)
+        if sensor["kind"] not in RELATIVE_WIND:
+            if sensor["kind"] not in INSTRUMENT_OUTPUTS or self.fixture_edit.isChecked():
+                set_baseline(profile, sensor, value)
         self.draft.replace(profile)
         self.feedback.setText("Sensor draft updated. Apply to backend, or save profile defaults on Aircraft Management.")
 

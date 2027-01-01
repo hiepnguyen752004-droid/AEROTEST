@@ -46,6 +46,7 @@
         "frame": {"type": "string", "maxLength": 256}, "role": {"type": "string", "maxLength": 256},
         "reference": {"type": "string", "maxLength": 256}, "angle_convention": {"type": "string", "maxLength": 256},
         "model_version": {"type": "string", "maxLength": 256},
+        "access": {"const": "read_only"},
         "dependencies": {"type": "array", "maxItems": 256, "items": {"type": "string", "maxLength": 256}}
       }
     },

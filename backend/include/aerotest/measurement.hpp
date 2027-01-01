@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <variant>
+#include <vector>
 
 namespace aerotest {
 using SimulationTime = std::chrono::nanoseconds;
@@ -41,6 +42,11 @@ struct ChannelMetadata {
     SensorKind kind{SensorKind::altitude};
     std::string unit;
     std::string frame;  // Vector channels use synthetic right-handed XYZ.
+    std::string role{"recorded_measurement"};
+    std::string reference{"synthetic"};
+    std::string angle_convention;
+    std::string model_version{"linear-synthetic-v1"};
+    std::vector<std::string> dependencies;
 };
 
 struct Measurement {

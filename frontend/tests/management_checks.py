@@ -28,7 +28,7 @@ def main(port, visual=False):
         def capture(name):
             if visual:
                 QTest.qWait(100)
-                assert window.grab().save(str(Path(__file__).resolve().parents[2] / "build" / f"phase6-{name}.png"))
+                assert window.grab().save(str(Path(__file__).resolve().parents[2] / "build" / f"phase61-{name}.png"))
         try:
             model, work, aircraft, sensors = window.model, window.workspace, window.aircraft_page, window.sensor_page
             window.controller.connect_backend(port)
@@ -40,6 +40,7 @@ def main(port, visual=False):
             sensors.refresh()
             assert sensors.table.rowCount() == 9
             assert sensors.table.item(0, 2).text() != "—"
+            until(lambda: work.buttons["stop"].isEnabled())
             work.buttons["stop"].click()
             until(window.controller.can_configure)
             window.navigation.modules.setCurrentRow(1)
@@ -48,20 +49,33 @@ def main(port, visual=False):
             assert aircraft.collect()["sensors"][2]["baseline"] == window.draft.profile["sensors"][2]["baseline"]
             aircraft.name.setText("Educational rotorcraft fixture")
             aircraft.identification.setText("TEST-6")
-            aircraft.manual_inputs["altitude-1"].spin.setValue(5000)
+            aircraft.specification_inputs["weight_kg"].spin.setValue(2204.62)
+            original_mass = aircraft.specification_inputs["weight_kg"].value()
+            for unit_system in aircraft.units.itemText(0), aircraft.units.itemText(1):
+                aircraft.units.setCurrentText(unit_system)
+                assert aircraft.specification_inputs["weight_kg"].value() == original_mass
+            assert not aircraft.manual_inputs  # Instrument outputs have no normal input controls.
+            assert [aircraft.tabs.tabText(i) for i in range(5)] == [
+                "Aircraft Specifications", "Engine Configuration", "Flight Test Conditions",
+                "Environmental Conditions", "Read-only Instrumentation Outputs"]
+            aircraft.test_conditions.fields["altitude_m"].spin.setValue(5000)
             aircraft.environment.fields["wind_speed_mps"].spin.setValue(10)
-            aircraft.environment.fields["altimeter"].spin.setValue(30.05)
-            aircraft.environment.scenario.setCurrentText("crosswind")
+            aircraft.test_conditions.fields["altimeter"].spin.setValue(30.05)
+            aircraft.test_conditions.heading_available.setChecked(True)
+            aircraft.test_conditions.fields["heading_deg"].spin.setValue(0)
+            aircraft.environment.fields["wind_direction_deg"].spin.setValue(90)
             aircraft.save()
             assert len(window.profiles.list()) == 1
-            aircraft.environment.setting_unit.setCurrentText("hPa")
-            assert aircraft.environment.fields["altimeter"].value() == 30.05
-            aircraft.environment.setting_unit.setCurrentText("inHg")
-            capture("aircraft")
+            aircraft.test_conditions.setting_unit.setCurrentText("hPa")
+            assert aircraft.test_conditions.fields["altimeter"].value() == 30.05
+            aircraft.test_conditions.setting_unit.setCurrentText("inHg")
+            capture("aircraft-specifications")
             aircraft.tabs.setCurrentIndex(1)
-            capture("environment")
+            capture("engine-configuration")
             aircraft.tabs.setCurrentIndex(2)
-            capture("prescribed")
+            capture("test-conditions")
+            aircraft.tabs.setCurrentIndex(3)
+            capture("environment")
             until(window.controller.can_configure)
             aircraft.apply()
             until(lambda: model.config_revision == 1 and len(work.cards) == 20)
@@ -78,9 +92,27 @@ def main(port, visual=False):
             assert model.channels["altimeter_setting-1"].sample["value"] == 30.05
             assert work.cards["ias-1"].unit.text() == "kt"
             assert model.channels["gust_speed-1"].sample is None
+            assert math.isclose(model.channels["crosswind-1"].sample["value"], -10 * 1852 / 3600, abs_tol=1e-12)
+            assert model.channels["headwind-1"].sample["value"] == 0
+            aircraft.refresh()
+            assert aircraft.outputs.editTriggers() == aircraft.outputs.EditTrigger.NoEditTriggers
+            row = next(i for i in range(aircraft.outputs.rowCount()) if aircraft.outputs.item(i, 0).text() == "Groundspeed (synthetic measurement)")
+            assert aircraft.outputs.item(row, 1).text() == model.display.format(model.channels["groundspeed-1"].sample["value"], model.channels["groundspeed-1"].metadata)
+            previous_output = aircraft.outputs.item(row, 1).text()
+            aircraft.test_conditions.heading_available.setChecked(False)
+            aircraft.test_conditions.fields["altitude_m"].spin.setValue(6000)
+            aircraft.refresh()
+            assert aircraft.outputs.item(row, 1).text() == previous_output  # Unsaved draft cannot replace telemetry.
+            aircraft.test_conditions.heading_available.setChecked(True)
+            aircraft.test_conditions.fields["altitude_m"].spin.setValue(5000)
+            window.navigation.modules.setCurrentRow(1)
+            aircraft.tabs.setCurrentIndex(4)
+            capture("instrumentation-outputs")
+            window.navigation.modules.setCurrentRow(0)
             work.graph.channel.setCurrentIndex(work.graph.channel.findData("groundspeed-1"))
             window.refresh()
             capture("dashboard")
+            until(lambda: work.buttons["stop"].isEnabled())
             work.buttons["stop"].click()
             until(window.controller.can_configure)
             window.navigation.modules.setCurrentRow(4)
@@ -91,6 +123,7 @@ def main(port, visual=False):
             sensors.boolean.setChecked(False)
             sensors.stage()
             sensors.sensor.setCurrentIndex(sensors.sensor.findData("ias-1"))
+            assert not sensors.components[0].isEnabled()
             sensors.enabled.setChecked(False)
             sensors.stage()
             sensors.apply()
@@ -112,6 +145,7 @@ def main(port, visual=False):
             sensors.table.horizontalScrollBar().setValue(sensors.table.horizontalScrollBar().maximum())
             sensors.editor_scroll.verticalScrollBar().setValue(sensors.editor_scroll.verticalScrollBar().maximum())
             capture("sensors-compact-detail")
+            until(lambda: work.buttons["stop"].isEnabled())
             work.buttons["stop"].click()
             until(window.controller.can_configure)
             bad = json.loads(json.dumps(window.draft.profile))
@@ -123,9 +157,9 @@ def main(port, visual=False):
             window.navigation.modules.setCurrentRow(1)
             aircraft.tabs.setCurrentIndex(0)
             aircraft.restore()
-            assert aircraft.environment.fields["altimeter"].value() == 29.92
+            assert aircraft.test_conditions.fields["altimeter"].value() == 29.92
             aircraft.cancel()
-            assert aircraft.environment.fields["altimeter"].value() == 30.05
+            assert aircraft.test_conditions.fields["altimeter"].value() == 30.05
             second = __import__("aerotest.profiles", fromlist=["default_profile"]).default_profile("business_jet")
             second["sensors"] = second["sensors"][:2]
             window.draft.replace(second)

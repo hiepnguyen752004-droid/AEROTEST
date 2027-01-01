@@ -1,4 +1,109 @@
-# Phase 6 aircraft, sensor and environmental management
+# Aircraft configuration and instrumentation (Phase 6.1)
+
+This section supersedes the historical Phase 6 independent instrument/environment
+editing contract retained below. All values are synthetic and educational.
+
+## Configuration ownership
+
+Schema 3 extends the existing profile loader, repository and configure_profile
+transaction. Schemas 1 and 2 remain readable by C++; Python explicitly migrates
+them for editing. Loading/migrating a draft never changes active measurements.
+The original sensor IDs, channel availability, display unit preference, ranges,
+seeds, faults and non-wind fixture signals are retained. Legacy independent
+head/tail/crosswind baselines/slopes/noise are discarded during migration; heading
+starts absent. Legacy backend wind-component samples are unavailable until a
+schema 3 configuration with heading is applied. Generic specification defaults
+are editable educational assumptions, not data inferred for a real aircraft.
+
+| Component | Canonical configuration / meaning |
+| --- | --- |
+| specifications | weight_kg (configured mass), fuel_capacity_l, fuel_consumption_lph (descriptive nominal rate) |
+| engine_configuration | rated_horsepower (mechanical hp per engine), rpm_min, rpm_max |
+| test_conditions | altitude_m (initial static altitude fixture), engine_rpm (RPM), heading_deg (nullable), altimeter_centi_inhg (integer hundredths) |
+| environment | wind_direction_deg, wind_speed_mps, temperature_k (OAT), pressure_pa (raw pressure), gust_enabled, gust_speed_mps |
+| sensors | Existing declared instrumentation channels, canonical units, enabled state, sampling, fixture/noise/fault and range metadata |
+| instrumentation | Backend-owned Measurement records; values are never filled from frontend configuration |
+
+Aircraft identity, engine type/count and display_units remain on the existing
+profile. The sensors array is the single supported-channel inventory; no duplicate
+availability list is maintained. Environment/condition inputs are bound to existing
+sensor baselines only for channels declared by the profile. Conflicting files are
+rejected by both validators, rather than silently overriding either representation.
+The GUI updates these bindings in one draft operation. Configured test RPM must lie
+inside the aircraft engine range. This range constrains the configured input, not
+future noisy/faulty measured samples. Absolute structural bounds are specified in
+[profile-v3.schema.json](../schemas/profile-v3.schema.json); cross-field constraints
+and finite/type checks also run in C++ and Python. Existing size/scheduling limits apply.
+
+## Frontend workflow and output access
+
+Aircraft Management has five sections: Aircraft Specifications, Engine Configuration,
+Flight Test Conditions, Environmental Conditions, and Read-only Instrumentation
+Outputs. Specifications include weight, fuel capacity and nominal hourly consumption;
+engine settings include rated power and RPM range. Test altitude, RPM, heading and
+altimeter setting are adjustable conditions; OAT and wind belong to the environment.
+Output rows show airspeed/IAS/TAS, groundspeed, remaining fuel, indicated altitude
+and relative wind directly from the same DashboardModel samples as the dashboard,
+with active catalog units and quality/freshness. Unsaved drafts cannot overwrite
+these readings. The output table has no editable items or measurement commands.
+
+Sensor Management retains advanced diagnostic fixture editing for sensor tests;
+normal output baselines are disabled unless the explicit advanced fixture checkbox
+is enabled. It edits next-session configuration only, never received Measurement
+values. Relative wind has no independent baseline, slope or noise controls, even
+in advanced mode. Sensor enable/disable, sampling, ranges, warning thresholds and
+fault configuration continue to use the existing interfaces.
+
+The centralized DisplayUnits service supports SI and aviation inputs/outputs,
+including kg/lb, L/US gallon, L/h/US gallon per hour, kW/mechanical hp and rad/s/RPM.
+Conversions use 1 lb = 0.45359237 kg, 1 US gallon = 3.785411784 L and
+1 mechanical hp = 745.6998715822702 W. Existing m/ft, m/s/kt, K/°C and inHg/hPa
+conversions remain. Switching units retains full canonical values until edited.
+Altimeter input units remain independently selectable with integer-hundredth storage.
+
+## Measurement semantics and processing boundary
+
+Catalogs and samples carry explicit role, reference, angle_convention, dependencies,
+model_version and access=read_only. Roles distinguish configured_input (environment
+and pressure setting observations), recorded_measurement (synthetic sensor readings),
+and derived_output (heading-relative wind). "Recorded" identifies measurement
+provenance; it does not claim SQLite recording is implemented. All telemetry values,
+including configured-input observations, are read-only on the receiving side.
+
+The existing ISimulatedSensor -> Simulation -> InstrumentationProcessor ->
+MeasurementValidator -> Acquisition -> telemetry server path is reused.
+InstrumentationProcessor is a pure per-sample processing boundary composed with
+an immutable configuration snapshot. instrumentation_metadata provides matching
+catalog/sample semantics. Subsequent processing modules can consume Measurement
+plus the explicit dependencies without creating a second GUI calculation engine.
+
+Heading and wind direction are degrees clockwise from true north in [0,360).
+Wind direction is meteorological FROM; heading 0 means north and is distinct from
+an absent heading. There is no magnetic variation/track assumption. For heading h,
+wind FROM d and steady wind speed V, let a=(d-h)*pi/180. Signed headwind is
+H=V*cos(a); headwind=max(H,0), tailwind=max(-H,0), crosswind=-V*sin(a).
+Crosswind is positive TOWARD the aircraft's right, so wind FROM its right is negative.
+Values below 1e-12 m/s in magnitude are rounded to zero to suppress trigonometric
+cardinal-angle residue. Heading absence yields null/missing wind-component samples,
+even in calm conditions; no classification is inferred from direction alone.
+Independent headwind/tailwind/crosswind configuration and old indication presets
+are rejected in schema 3. Gust remains a separate fixed diagnostic channel and
+is explicitly excluded from this steady-wind projection.
+
+This is an architecture correction only. Airspeed/IAS/TAS/groundspeed remain
+independent synthetic sensor fixtures; no performance, wind-addition, density or
+flight dynamics model is implied by power/weight inputs. Remaining fuel remains
+the measured fraction, not capacity minus a simulated burn. Indicated altitude is
+the static synthetic altitude measurement without an atmospheric/setting correction;
+setting changes do not yet alter it. No heading instrument or scenario engine is
+added. Later physical/atmospheric processing retains its original phase ownership.
+
+Verification covers schema 1/2/3 compatibility, configuration validation and
+persistence, read-only UI/metadata, real backend projection and heading absence,
+units, catalog revisions and dashboard synchronization. Actual executed results
+and remaining limitations are recorded in [PROGRESS.md](../PROGRESS.md).
+
+## Historical Phase 6 contract (superseded where corrected above)
 
 Phase 6 extends the existing C++20 acquisition/sensor classes and Python dashboard.
 All values are educational synthetic instrumentation. IAS, TAS, groundspeed and

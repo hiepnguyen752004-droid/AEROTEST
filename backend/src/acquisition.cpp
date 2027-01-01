@@ -65,7 +65,7 @@ QueueStatistics MeasurementQueue::statistics() const {
     result.capacity = capacity_;
     return result;
 }
-Simulation::Simulation(const AircraftProfile& profile, SimulationTime duration) : duration_(duration) {
+Simulation::Simulation(const AircraftProfile& profile, SimulationTime duration) : duration_(duration), instrumentation_(profile) {
     validate_profile(profile);
     if (duration.count() <= 0 || duration > std::chrono::hours(24))
         throw std::invalid_argument("Simulation duration must be positive and <= 24 hours");
@@ -74,7 +74,9 @@ Simulation::Simulation(const AircraftProfile& profile, SimulationTime duration) 
         if (!config.enabled) continue;
         slots += static_cast<std::uint64_t>((duration.count() - 1) / config.interval.count() + 1);
         if (slots > 10000000) throw std::invalid_argument("Simulation exceeds 10000000 scheduled slots");
-        sensors_.push_back(std::make_unique<SyntheticSensor>(config));
+        auto instrument = config;
+        instrument.channel = instrumentation_metadata(profile, config.channel);
+        sensors_.push_back(std::make_unique<SyntheticSensor>(instrument));
         due_.push_back(SimulationTime::zero());
     }
 }
@@ -84,6 +86,7 @@ std::optional<Measurement> Simulation::next() {
     if (*next >= duration_) return std::nullopt;
     const auto index = static_cast<std::size_t>(next - due_.begin());
     auto measurement = sensors_[index]->sample(*next);
+    instrumentation_.process(measurement);
     measurement.sequence = sequence_++;
     const auto interval = sensors_[index]->interval();
     // Saturate at end to avoid overflow even for INT64_MAX intervals.

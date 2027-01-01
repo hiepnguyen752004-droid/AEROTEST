@@ -1,9 +1,25 @@
 # Phase 4 local communication
 
+## Phase 6.1 measurement/configuration correction
+
+Wire schema stays 1 and the existing configure_profile/ACK/revision flow is reused.
+The profile document now accepts schema 3 as well as schemas 1/2. Schema 3 carries
+separate specifications, engine_configuration, test_conditions and environment
+objects; its normative contract is [profile management](PROFILE_MANAGEMENT.md).
+New catalogs and samples explicitly transmit access=read_only and roles
+configured_input, recorded_measurement or derived_output in the existing semantic
+metadata fields. Legacy role strings and absent access remain accepted for old
+peers/future channels; a supplied access field must be read_only. Configured-input
+telemetry observes accepted input fixtures and is still immutable to recipients.
+Derived wind components include configuration dependency paths and model version
+static-relative-wind-v1. Absent true heading yields null/missing wind components,
+including for legacy profiles; no GUI-side projection or editable-output command
+exists. Sensor diagnostic fixture configuration remains an idle-only profile edit.
+
 ## Phase 6 additive configuration contract
 
 Wire schema version remains 1. `hello_ack.capabilities` adds `configure_profile`.
-Its arguments are exactly `{profile: <schema 1 or 2 document>, expected_revision: N}`.
+Its arguments are exactly `{profile: <schema 1, 2 or 3 document>, expected_revision: N}`.
 Running/paused/draining commands are rejected with `invalid_transition`; a stale
 revision gives `configuration_conflict`; profile, environment, ranges or scheduling
 violations give `invalid_configuration`. No partial apply occurs on validation failure.

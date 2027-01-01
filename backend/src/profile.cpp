@@ -5,6 +5,7 @@
 #include <set>
 #include <stdexcept>
 #include <cmath>
+#include <numbers>
 
 namespace aerotest {
 namespace {
@@ -75,7 +76,7 @@ SensorConfig sensor(const Json& j, int version) {
     if (fault == "missing") c.faults.forced = InjectedFault::missing;
     else if (fault == "invalid") c.faults.forced = InjectedFault::invalid;
     else if (fault != "none") throw std::invalid_argument("Unknown forced_fault");
-    if (version == 2) {
+    if (version >= 2) {
         if (!j.at("enabled").is_boolean()) throw std::invalid_argument("Enabled must be boolean");
         c.enabled = j.at("enabled").get<bool>();
         for (const auto* key : {"range_min", "range_max"})
@@ -89,8 +90,8 @@ SensorConfig sensor(const Json& j, int version) {
 }
 }
 void validate_profile(const AircraftProfile& profile) {
-    if (profile.schema_version != 1 && profile.schema_version != 2) throw std::invalid_argument("Unsupported profile schema");
-    if (profile.schema_version == 2) {
+    if (profile.schema_version < 1 || profile.schema_version > 3) throw std::invalid_argument("Unsupported profile schema");
+    if (profile.schema_version >= 2) {
         const std::set<std::string> categories{"single_engine_propeller","multi_engine_propeller","turboprop",
             "commercial_passenger","business_jet","cargo","helicopter","research_experimental","custom_educational"};
         if (!categories.contains(profile.category) || profile.profile_id.empty() || profile.profile_id.size() > 128 ||
@@ -99,6 +100,19 @@ void validate_profile(const AircraftProfile& profile) {
             (profile.display_units != "SI Engineering Units" && profile.display_units != "Aviation Units"))
             throw std::invalid_argument("Invalid aircraft identity/category/engine/display settings");
         const auto& e = profile.environment;
+        if (profile.schema_version == 3) {
+            const auto bounded = [](double x, double low, double high) { return std::isfinite(x) && x >= low && x <= high; };
+            const auto& a = profile.specifications;
+            const auto& g = profile.engine_configuration;
+            const auto& t = profile.test_conditions;
+            if (!bounded(a.weight_kg, 0.001, 1000000) || !bounded(a.fuel_capacity_l, 0.001, 1000000) ||
+                !bounded(a.fuel_consumption_lph, 0, 1000000) || !bounded(g.rated_horsepower, 0, 1000000) ||
+                !bounded(g.rpm_min, 0, 100000) || !bounded(g.rpm_max, 0, 100000) || g.rpm_min >= g.rpm_max ||
+                !bounded(t.altitude_m, -500, 20000) || !bounded(t.engine_rpm, g.rpm_min, g.rpm_max) ||
+                (t.heading_deg && (!bounded(*t.heading_deg, 0, 360) || *t.heading_deg == 360)) ||
+                t.altimeter_centi_inhg < 2500 || t.altimeter_centi_inhg > 3500 || e.demonstration != "custom")
+                throw std::invalid_argument("Invalid aircraft specifications, engine configuration or test conditions");
+        }
         if (!std::isfinite(e.wind_direction_deg) || e.wind_direction_deg < 0 || e.wind_direction_deg >= 360 ||
             !std::isfinite(e.wind_speed_mps) || e.wind_speed_mps < 0 || e.wind_speed_mps > 200 ||
             !std::isfinite(e.temperature_k) || e.temperature_k < 173.15 || e.temperature_k > 373.15 ||
@@ -115,7 +129,13 @@ void validate_profile(const AircraftProfile& profile) {
             case SensorKind::wind_speed: expected=e.wind_speed_mps; break;
             case SensorKind::outside_air_temperature: expected=e.temperature_k; break;
             case SensorKind::pressure: expected=e.pressure_pa; break;
-            case SensorKind::altimeter_setting: expected=e.altimeter_centi_inhg / 100.0; break;
+            case SensorKind::altimeter_setting: expected=(profile.schema_version == 3 ? profile.test_conditions.altimeter_centi_inhg : e.altimeter_centi_inhg) / 100.0; break;
+            case SensorKind::altitude:
+                if (profile.schema_version == 3) expected=profile.test_conditions.altitude_m;
+                break;
+            case SensorKind::engine_rpm:
+                if (profile.schema_version == 3) expected=profile.test_conditions.engine_rpm * 2 * std::numbers::pi / 60;
+                break;
             case SensorKind::gust_speed:
                 expected=e.gust_speed_mps;
                 if (s.enabled != e.gust_enabled) throw std::invalid_argument("Gust channel enable must match environmental default");
@@ -124,6 +144,10 @@ void validate_profile(const AircraftProfile& profile) {
             }
             if (expected && std::abs(s.baseline.x() - *expected) > 1e-9)
                 throw std::invalid_argument("Environmental defaults must match prescribed channel baselines");
+            if (profile.schema_version == 3 && (s.channel.kind == SensorKind::headwind ||
+                s.channel.kind == SensorKind::tailwind || s.channel.kind == SensorKind::crosswind) &&
+                (!s.baseline.isZero(0) || !s.slope.isZero(0) || s.noise_stddev != 0))
+                throw std::invalid_argument("Relative wind is derived; independent baseline, slope and noise are forbidden");
         }
     }
     if (profile.name.empty() || profile.name.size() > 256 || profile.category.empty() || profile.category.size() > 128)
@@ -150,22 +174,25 @@ AircraftProfile load_profile(std::istream& input) {
             if (depth > 16) throw std::invalid_argument("Profile nesting exceeds 16");
             return true;
         });
-        const int version = static_cast<int>(integer(j.at("schema_version"), 2));
-        if (version != 1 && version != 2) throw std::invalid_argument("Unsupported profile schema");
+        const int version = static_cast<int>(integer(j.at("schema_version"), 3));
+        if (version < 1 || version > 3) throw std::invalid_argument("Unsupported profile schema");
         if (version == 1) keys(j, {"schema_version", "name", "category", "sensors"});
-        else keys(j, {"schema_version", "name", "category", "sensors", "profile_id", "identification",
+        else if (version == 2) keys(j, {"schema_version", "name", "category", "sensors", "profile_id", "identification",
                       "engine_type", "engine_count", "display_units", "environment"});
+        else keys(j, {"schema_version", "name", "category", "sensors", "profile_id", "identification",
+                      "engine_type", "engine_count", "display_units", "environment", "specifications", "engine_configuration", "test_conditions"});
         AircraftProfile profile{j.at("name").get<std::string>(), j.at("category").get<std::string>(), {}};
         profile.schema_version = version;
-        if (version == 2) {
+        if (version >= 2) {
             profile.profile_id = j.at("profile_id").get<std::string>();
             profile.identification = j.at("identification").get<std::string>();
             profile.engine_type = j.at("engine_type").get<std::string>();
             profile.engine_count = static_cast<int>(integer(j.at("engine_count"),16));
             profile.display_units = j.at("display_units").get<std::string>();
             const auto& e = j.at("environment");
-            keys(e,{"wind_direction_deg","wind_speed_mps","temperature_k","pressure_pa",
+            if (version == 2) keys(e,{"wind_direction_deg","wind_speed_mps","temperature_k","pressure_pa",
                     "altimeter_centi_inhg","gust_enabled","gust_speed_mps","demonstration"});
+            else keys(e,{"wind_direction_deg","wind_speed_mps","temperature_k","pressure_pa","gust_enabled","gust_speed_mps"});
             for (const auto* key : {"wind_direction_deg","wind_speed_mps","temperature_k","pressure_pa","gust_speed_mps"})
                 if (!e.at(key).is_number()) throw std::invalid_argument("Environment values must be numeric");
             auto& target = profile.environment;
@@ -173,11 +200,29 @@ AircraftProfile load_profile(std::istream& input) {
             target.wind_speed_mps=e.at("wind_speed_mps").get<double>();
             target.temperature_k=e.at("temperature_k").get<double>();
             target.pressure_pa=e.at("pressure_pa").get<double>();
-            target.altimeter_centi_inhg=static_cast<int>(integer(e.at("altimeter_centi_inhg"),3500));
+            if (version == 2) target.altimeter_centi_inhg=static_cast<int>(integer(e.at("altimeter_centi_inhg"),3500));
             if (!e.at("gust_enabled").is_boolean()) throw std::invalid_argument("Gust enabled must be boolean");
             target.gust_enabled=e.at("gust_enabled").get<bool>();
             target.gust_speed_mps=e.at("gust_speed_mps").get<double>();
-            target.demonstration=e.at("demonstration").get<std::string>();
+            if (version == 2) target.demonstration=e.at("demonstration").get<std::string>();
+        }
+        if (version == 3) {
+            const auto numeric = [](const Json& object, const char* key) {
+                if (!object.at(key).is_number()) throw std::invalid_argument("Configuration values must be numeric");
+                return object.at(key).get<double>();
+            };
+            const auto& a=j.at("specifications");
+            keys(a,{"weight_kg","fuel_capacity_l","fuel_consumption_lph"});
+            profile.specifications={numeric(a,"weight_kg"),numeric(a,"fuel_capacity_l"),numeric(a,"fuel_consumption_lph")};
+            const auto& g=j.at("engine_configuration");
+            keys(g,{"rated_horsepower","rpm_min","rpm_max"});
+            profile.engine_configuration={numeric(g,"rated_horsepower"),numeric(g,"rpm_min"),numeric(g,"rpm_max")};
+            const auto& t=j.at("test_conditions");
+            keys(t,{"altitude_m","engine_rpm","heading_deg","altimeter_centi_inhg"});
+            auto& c=profile.test_conditions;
+            c.altitude_m=numeric(t,"altitude_m"); c.engine_rpm=numeric(t,"engine_rpm");
+            if (!t.at("heading_deg").is_null()) c.heading_deg=numeric(t,"heading_deg");
+            c.altimeter_centi_inhg=static_cast<int>(integer(t.at("altimeter_centi_inhg"),3500));
         }
         if (!j.at("sensors").is_array() || j.at("sensors").size() > 256)
             throw std::invalid_argument("Sensors must be a bounded array");
@@ -207,20 +252,28 @@ std::string serialize_profile(const AircraftProfile& p) {
             {"slope",slope},{"transform",transform},{"noise_stddev",s.noise_stddev},
             {"missing_probability",s.faults.missing_probability},{"invalid_probability",s.faults.invalid_probability},
             {"forced_fault",s.faults.forced == InjectedFault::none ? "none" : s.faults.forced == InjectedFault::missing ? "missing" : "invalid"}};
-        if (p.schema_version == 2) {
+        if (p.schema_version >= 2) {
             sensor["enabled"]=s.enabled; sensor["range_min"]=*s.range_min; sensor["range_max"]=*s.range_max;
             sensor["warning_min"]=s.warning_min ? Json(*s.warning_min) : Json(nullptr);
             sensor["warning_max"]=s.warning_max ? Json(*s.warning_max) : Json(nullptr);
         }
         j["sensors"].push_back(std::move(sensor));
     }
-    if (p.schema_version == 2) {
+    if (p.schema_version >= 2) {
         const auto& e=p.environment;
         j["profile_id"]=p.profile_id; j["identification"]=p.identification;
         j["engine_type"]=p.engine_type; j["engine_count"]=p.engine_count; j["display_units"]=p.display_units;
         j["environment"]={{"wind_direction_deg",e.wind_direction_deg},{"wind_speed_mps",e.wind_speed_mps},
             {"temperature_k",e.temperature_k},{"pressure_pa",e.pressure_pa},{"altimeter_centi_inhg",e.altimeter_centi_inhg},
             {"gust_enabled",e.gust_enabled},{"gust_speed_mps",e.gust_speed_mps},{"demonstration",e.demonstration}};
+    }
+    if (p.schema_version == 3) {
+        j["environment"].erase("altimeter_centi_inhg"); j["environment"].erase("demonstration");
+        const auto& a=p.specifications; const auto& g=p.engine_configuration; const auto& t=p.test_conditions;
+        j["specifications"]={{"weight_kg",a.weight_kg},{"fuel_capacity_l",a.fuel_capacity_l},{"fuel_consumption_lph",a.fuel_consumption_lph}};
+        j["engine_configuration"]={{"rated_horsepower",g.rated_horsepower},{"rpm_min",g.rpm_min},{"rpm_max",g.rpm_max}};
+        j["test_conditions"]={{"altitude_m",t.altitude_m},{"engine_rpm",t.engine_rpm},
+            {"heading_deg",t.heading_deg ? Json(*t.heading_deg) : Json(nullptr)},{"altimeter_centi_inhg",t.altimeter_centi_inhg}};
     }
     return j.dump();
 }

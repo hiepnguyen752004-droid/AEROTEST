@@ -4,7 +4,7 @@ A Windows desktop workstation for **synthetic** flight-test instrumentation and
 offline engineering analysis, using a C++20 backend and Python GUI. The complete
 product requirements are in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
 
-Current scope: Phases 1 through 6, including Phase 5.1 refinement. The C++ backend supports configurable, seeded synthetic
+Current scope: Phases 1 through 6.1, including Phase 5.1 refinement. The C++ backend supports configurable, seeded synthetic
 sensors, JSON aircraft profiles, deterministic sampling, bounded acquisition and
 basic Eigen vector/matrix operations. Phase 3 adds start/pause/resume/stop, optional
 steady-clock pacing, validation findings, bounded overflow policies, batch consumption
@@ -18,6 +18,11 @@ XYZ/component plots, separate validity/freshness, duration explanations, respons
 scrolling and an owned Windows launcher. Phase 6 adds functional aircraft JSON library
 management, nine educational category presets, sensor configuration and independently
 prescribed environmental/air-data settings through backend-acknowledged configuration.
+Phase 6.1 separates aircraft specifications and engine limits from test/environment
+inputs, adds explicit measurement roles and read-only instrumentation, and requires
+true heading for backend-derived steady relative wind. Legacy profiles remain
+readable; editable drafts migrate to schema 3. See [profile management](docs/PROFILE_MANAGEMENT.md)
+for units, migration, formulas and the limits of the static synthetic measurements.
 Database, full flight instruments, coordinated environmental models, replay and report generation remain
 planned. See [PROGRESS.md](PROGRESS.md) for verification results and remaining work.
 

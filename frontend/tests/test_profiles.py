@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import pytest
-from aerotest.profiles import (CATEGORIES, ProfileRepository, default_profile, validate_profile,
+from aerotest.profiles import (CATEGORIES, ProfileRepository, _version_two_profile as default_profile, validate_profile,
                               read_profile, upgrade_profile, sync_environment)
 from aerotest.display_units import DisplayUnits
 from test_communication import backend, Peer, PROFILE
@@ -29,10 +29,10 @@ def test_profile_crud_import_export_duplicate_restore_and_legacy(tmp_path):
     library.save(profile)
     profile["identification"] = "EDITED"
     library.save(profile)
-    assert library.load(profile["profile_id"]) == profile
+    assert library.load(profile["profile_id"]) == upgrade_profile(profile)
     exported = tmp_path / "export.json"
     library.export_file(profile, exported)
-    assert read_profile(exported) == profile
+    assert read_profile(exported) == upgrade_profile(profile)
     imported = library.import_file(exported)
     duplicate = library.duplicate(profile)
     assert len({p["profile_id"] for p in library.list()}) == 3
@@ -43,7 +43,7 @@ def test_profile_crud_import_export_duplicate_restore_and_legacy(tmp_path):
         library.delete("../escape")
     legacy = json.loads(PROFILE.read_text())
     converted = upgrade_profile(legacy)
-    assert converted["schema_version"] == 2
+    assert converted["schema_version"] == 3
     assert [s["baseline"] for s in converted["sensors"]] == [s["baseline"] for s in legacy["sensors"]]
     validate_profile(converted)
 

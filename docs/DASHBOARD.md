@@ -1,5 +1,14 @@
 # Phase 5 / 5.1 live desktop dashboard
 
+Phase 6.1 adds the Aircraft Management read-only output table consuming the same
+DashboardModel samples, active configuration revision, display units and freshness
+as dashboard cards. Draft test/specification edits cannot overwrite received output
+values. Catalogs/sample metadata distinguish configured-input observations, recorded
+synthetic measurements and derived wind with explicit read-only access. Tooltips
+include this role and the existing dependency/model metadata. Relative wind is
+missing until heading is supplied and applied to the backend. The five management
+sections and normative schema 3 boundaries are in [PROFILE_MANAGEMENT.md](PROFILE_MANAGEMENT.md).
+
 Phase 6 extends this dashboard through the same model/controller/client/widgets.
 Aircraft Management and Sensor Management navigation are now functional. The
 dashboard shows the acknowledged aircraft name, identification and revision, rebuilds

@@ -49,6 +49,18 @@ SI[("wind_direction", "deg")] = AVIATION[("wind_direction", "deg")] = DisplaySpe
 # uses inHg and a hundredth-inch integer in profile environmental defaults.
 SI[("altimeter_setting", "inHg")] = DisplaySpec("inHg", decimals=2)
 AVIATION[("altimeter_setting", "inHg")] = DisplaySpec("inHg", decimals=2)
+for kind, unit, aviation_unit, scale in (
+    ("weight", "kg", "lb", 1 / .45359237),
+    ("fuel_capacity", "L", "US gal", 1 / 3.785411784),
+    ("fuel_consumption", "L/h", "US gal/h", 1 / 3.785411784),
+):
+    SI[(kind, unit)] = DisplaySpec(unit, decimals=2)
+    AVIATION[(kind, unit)] = DisplaySpec(aviation_unit, scale, decimals=2)
+SI[("rated_power", "hp")] = DisplaySpec("kW", .7456998715822702, decimals=2)
+AVIATION[("rated_power", "hp")] = DisplaySpec("hp", decimals=2)
+SI[("configured_rpm", "RPM")] = DisplaySpec("rad/s", 2 * math.pi / 60, decimals=2)
+AVIATION[("configured_rpm", "RPM")] = DisplaySpec("RPM", decimals=0)
+SI[("heading", "deg")] = AVIATION[("heading", "deg")] = DisplaySpec("deg true", decimals=1)
 
 
 class DisplayUnits:

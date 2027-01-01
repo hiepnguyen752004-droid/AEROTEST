@@ -1,5 +1,35 @@
 # Verification procedures and initial traceability
 
+## Phase 6.1 correction coverage
+
+[test_configuration_architecture.py](../frontend/tests/test_configuration_architecture.py)
+adds specification/test-condition bounds, persistence and explicit schema 2 migration,
+canonical unit round trips, real C++ heading availability/cardinal/oblique wind,
+metadata roles/read-only access, conflicting input rejection and unsupported
+measurement-write checks. [management_checks.py](../frontend/tests/management_checks.py)
+checks the five-section UI, read-only outputs synchronized with dashboard samples,
+heading/wind inputs, disabled normal fixture controls, and existing CRUD/apply/unit/
+sensor/catalog/resize behavior. Existing Phase 6 profile tests retain schema 2
+fixtures deliberately to preserve backward compatibility coverage.
+C++ Profiles.VersionThreeConfigurationRoundTripAndValidation and
+Profiles.RelativeWindRequiresHeadingAndHasOneAuthoritativeProjection cover new
+configuration serialization/validation, missing heading and wind projection invariants.
+Executed build/test evidence and limitations are recorded in [progress](../PROGRESS.md).
+
+When the running backend locks the standard Debug executable, configure an isolated
+build with the existing preset and cached dependency sources, then compile and run:
+
+```powershell
+& 'C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe' --build build/phase61 --config Debug --parallel
+& 'C:/Program Files/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe' --test-dir build/phase61 -C Debug --output-on-failure
+$env:AEROTEST_BACKEND = "$PWD/build/phase61/backend/Debug/aerotest_backend.exe"
+& ./.venv/Scripts/python.exe -m pytest -q
+```
+
+The environment override also selects the new backend for GUI acceptance tests;
+the default launcher still uses the normal build path. Stop the old instance and
+rebuild the standard preset before launching normally after this correction.
+
 ## Phase 6 management coverage
 
 | Requirement | Actual coverage |

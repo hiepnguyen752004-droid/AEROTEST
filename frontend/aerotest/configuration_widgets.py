@@ -46,14 +46,66 @@ class MeasurementInput(QWidget):
         self.spin.interpretText()
         return self.spec.inverse(self.spin.value()) if self.dirty else self.raw
 
+    def set_system(self, system):
+        raw = self.value()
+        self.display.system = system
+        self.set_value(raw, spec=self.display.spec(self.metadata))
+
+
+class TestConditionsPanel(QWidget):
+    """Configured static test inputs, separate from aircraft specifications."""
+    def __init__(self):
+        super().__init__()
+        form = QFormLayout(self)
+        self.fields = {}
+        for key, title, kind, unit in [
+            ("altitude_m", "Test altitude", "altitude", "m"),
+            ("engine_rpm", "Test engine RPM", "configured_rpm", "RPM"),
+            ("heading_deg", "Aircraft heading (true north, clockwise)", "heading", "deg"),
+            ("altimeter", "Altimeter pressure setting", "altimeter_setting", "inHg")]:
+            field = MeasurementInput(kind, unit)
+            field.spin.setAccessibleName(title)
+            self.fields[key] = field
+            form.addRow(title, field)
+        self.heading_available = QCheckBox("Heading supplied (required for relative wind)")
+        self.heading_available.toggled.connect(self.fields["heading_deg"].setEnabled)
+        form.addRow(self.heading_available)
+        self.setting_unit = QComboBox()
+        self.setting_unit.addItems(["inHg", "hPa"])
+        self.setting_unit.currentTextChanged.connect(self._setting_unit)
+        form.addRow("Setting input unit", self.setting_unit)
+
+    def _setting_unit(self, unit):
+        field = self.fields["altimeter"]
+        field.set_value(field.value(), spec=DisplayUnits.setting_spec(unit))
+
+    def load(self, profile):
+        t = profile["test_conditions"]
+        for key, field in self.fields.items():
+            field.set_value(t["altimeter_centi_inhg"] / 100 if key == "altimeter" else t[key] or 0.)
+        self.heading_available.setChecked(t["heading_deg"] is not None)
+        self.fields["heading_deg"].setEnabled(t["heading_deg"] is not None)
+
+    def collect(self, profile):
+        t = profile["test_conditions"]
+        for key, field in self.fields.items():
+            if key == "altimeter":
+                t["altimeter_centi_inhg"] = round(field.value() * 100)
+            else:
+                t[key] = field.value()
+        if not self.heading_available.isChecked():
+            t["heading_deg"] = None
+        sync_environment(profile)
+
 
 class EnvironmentPanel(QWidget):
     """Profile defaults, not an atmospheric solver or flight scenario engine."""
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
-        note = QLabel("Manually prescribed environmental defaults. Wind presets assign independent indications; "
-                      "no heading/wind-vector or atmospheric solution is calculated. Gust speed is a fixed independent demonstration channel.")
+        note = QLabel("Configured environment. Heading and wind direction use clockwise degrees from true north. "
+                      "Wind direction is meteorological FROM. Relative wind is calculated by C++ only when heading is supplied. "
+                      "Gust is a separate fixed diagnostic channel and is excluded from the steady wind projection.")
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
@@ -63,49 +115,25 @@ class EnvironmentPanel(QWidget):
             ("wind_speed_mps", "Wind speed", "wind_speed", "m/s"),
             ("temperature_k", "Outside air temperature", "outside_air_temperature", "K"),
             ("pressure_pa", "Atmospheric pressure (raw)", "pressure", "Pa"),
-            ("altimeter", "Altimeter setting (separate)", "altimeter_setting", "inHg"),
             ("gust_speed_mps", "Gust speed (fixed demo)", "gust_speed", "m/s")]:
             field = MeasurementInput(kind, unit)
             field.spin.setAccessibleName(title)
             self.fields[key] = field
             form.addRow(title, field)
-        self.setting_unit = QComboBox()
-        self.setting_unit.addItems(["inHg", "hPa"])
-        self.setting_unit.currentTextChanged.connect(self._setting_unit)
-        form.addRow("Setting input unit", self.setting_unit)
-        self.fields["altimeter"].spin.setSingleStep(.01)
         self.gust = QCheckBox("Enable independent fixed gust indication")
         form.addRow(self.gust)
-        self.scenario = QComboBox()
-        self.scenario.addItems(["custom", "headwind", "tailwind", "crosswind"])
-        form.addRow("Independent indication preset", self.scenario)
         layout.addLayout(form)
         layout.addStretch()
-
-    def _setting_unit(self, unit):
-        field = self.fields["altimeter"]
-        raw = field.value()
-        field.set_value(raw, spec=DisplayUnits.setting_spec(unit))
-        field.spin.setSingleStep(.3386389 if unit == "hPa" else .01)
 
     def load(self, profile):
         e = profile["environment"]
         for key, field in self.fields.items():
-            field.set_value(e["altimeter_centi_inhg"] / 100 if key == "altimeter" else e[key])
+            field.set_value(e[key])
         self.gust.setChecked(e["gust_enabled"])
-        self.scenario.setCurrentText(e["demonstration"])
 
     def collect(self, profile):
         e = profile["environment"]
         for key, field in self.fields.items():
-            if key == "altimeter":
-                e["altimeter_centi_inhg"] = round(field.value() * 100)
-            else:
-                e[key] = field.value()
+            e[key] = field.value()
         e["gust_enabled"] = self.gust.isChecked()
-        e["demonstration"] = self.scenario.currentText()
         sync_environment(profile)
-        if e["demonstration"] != "custom":
-            for sensor in profile["sensors"]:
-                if sensor["kind"] in ("headwind", "tailwind", "crosswind"):
-                    sensor["baseline"] = e["wind_speed_mps"] if sensor["kind"] == e["demonstration"] else 0.

@@ -1,6 +1,6 @@
 # AeroTest system architecture
 
-Status: full-system design; Phases 1 through 6 (including 5.1) are implemented. Later components remain planned.
+Status: full-system design; Phases 1 through 6.1 (including 5.1) are implemented. Later components remain planned.
 The complete [project specification](../PROJECT_REQUIREMENTS.md) was reviewed before
 application code was written. See [roadmap](ROADMAP.md), [dependencies](DEPENDENCIES.md),
 and [progress](../PROGRESS.md) for implementation and verification status.
@@ -15,6 +15,23 @@ into the GUI. C++20 owns acquisition and online processing; Python owns presenta
 persistence, independent analysis, replay, and reports.
 
 ## Components and data flow
+
+Phase 6.1 separates AircraftSpecifications, EngineConfiguration, TestConditions
+and EnvironmentSettings inside the existing immutable AircraftProfile snapshot.
+The sensors inventory remains the sole supported-channel declaration. C++ owns
+read-only Measurement outputs; the GUI edits configuration rather than live samples.
+The composed InstrumentationProcessor projects configured steady wind relative to
+an explicitly supplied true heading, emitting missing values when heading is absent.
+The shared instrumentation_metadata function labels configured-input observations,
+recorded synthetic measurements and derived outputs consistently in catalogs and
+samples, with read-only access and explicit dependencies/model provenance.
+Both GUI output sections consume the same DashboardModel sample state; Python
+performs display-unit conversions only. Schema 3 migrates legacy drafts while the
+existing schemas 1/2, sensor interfaces, acquisition and wire schema 1 remain usable.
+The normative configuration boundaries, formulas, migration behavior and limitations
+are in [profile management](PROFILE_MANAGEMENT.md). Historical Phase 6 independent
+wind/input descriptions below are superseded by that correction. No Phase 7
+air-data, atmosphere, fuel-burn or scenario model is included.
 
 ```mermaid
 flowchart LR

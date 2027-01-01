@@ -1,13 +1,115 @@
 # AeroTest Development Progress
 
 ## Project Status
-Phases 1 through 6, including Phase 5.1 refinement, are implemented and verified on Windows x64.
-Phase 6 changes remain uncommitted on the existing branch;
+Phases 1 through 6.1, including Phase 5.1 refinement, are implemented and verified on Windows x64.
+Phase 6.1 changes remain uncommitted on the existing branch;
 no commit, branch change, merge or push was performed.
 
 ## Current Phase
-Phase 6 - Aircraft, Sensor and Environmental Management (complete).
-Phase 7 coordinated manual scenarios and environmental calculations is next; it has not been started.
+Phase 6.1 - Aircraft Configuration and Instrumentation Architecture Correction (complete).
+Phase 7 coordinated manual scenarios and full environmental models is next; it has not been started.
+
+## Phase 6.1 implementation and verification (2027-01-01)
+
+Read AGENTS, requirements, progress, existing architecture/profile/protocol/dashboard
+documentation and Phase 6 source/tests before implementation. The development plan
+was to separate versioned configuration components, expose explicit measurement
+semantics and backend-only relative wind, reorganize the existing management page,
+then compile, regress and document. Existing profile CRUD, sensors, acquisition,
+communication, units, dashboard model and controller were reused. No commits,
+pushes, branch changes, new dependencies or Phase 7 scenario/model work were performed.
+
+Implemented:
+
+- Profile schema 3 separates AircraftSpecifications (weight as configured mass,
+  capacity, nominal fuel consumption), EngineConfiguration (rated mechanical hp per
+  engine, RPM range), TestConditions (altitude, RPM, nullable true heading, integer
+  altimeter setting) and EnvironmentSettings (wind, OAT, raw pressure, fixed gust).
+  The existing sensors inventory and display_units remain authoritative for
+  supported channels and canonical/presentation units. Bounds, finite/type checks,
+  engine/test RPM consistency and channel/input agreement run in C++ and Python.
+- Schemas 1/2 retain backend loading; the editable local library migrates to schema
+  3 explicitly without changing active backend data. Compatible legacy fixtures,
+  sensor interfaces and persistence/import/export/duplicate behavior are reused.
+  Independent legacy wind component baselines/slopes/noise are intentionally
+  discarded during migration; true heading starts absent. Relative wind samples
+  from legacy profiles are missing until a schema 3 heading is applied.
+- Aircraft Management has Aircraft Specifications, Engine Configuration, Flight
+  Test Conditions, Environmental Conditions and Read-only Instrumentation Outputs.
+  Normal airspeed/groundspeed/fuel/altitude/wind output editors are removed. The
+  output table has no editable items and reads the same active DashboardModel
+  samples, unit conversions, quality and freshness as dashboard cards. Unsaved
+  draft edits cannot overwrite telemetry. Sensor diagnostic fixture editing
+  requires an explicit advanced checkbox for normal output channels; it configures
+  the next idle session only. Relative wind cannot be independently edited.
+- Channel metadata in catalogs and samples now carries read_only access and
+  configured_input, recorded_measurement or derived_output roles, retaining the
+  existing reference, convention, dependency and model-version fields. Legacy
+  metadata remains readable. Recorded measurement denotes sample provenance, not
+  a claim that the future recording database exists.
+- A composed C++ InstrumentationProcessor provides a pure per-sample boundary
+  between existing synthetic sensors and validation/acquisition. The shared
+  instrumentation_metadata function supplies consistent catalog/sample semantics.
+  Steady wind projects from meteorological FROM direction against true heading;
+  headwind and tailwind are mutually exclusive nonnegative components, crosswind
+  is positive toward the right. Missing heading yields null/missing outputs even
+  for calm wind. Formula/sign/reference assumptions are documented. Existing
+  noise/fault machinery remains; injected faults are never promoted to valid.
+- SI/aviation support extends the shared unit service to kg/lb, L/US gal,
+  L/h/US gal/h, mechanical hp/kW and configured RPM/rad/s. Existing altitude,
+  speed, temperature and separate inHg/hPa setting controls remain. Unit toggles
+  preserve unedited canonical precision. Multiple instruments bound to one test
+  condition synchronize together.
+- Updated requirements, architecture, profile/protocol/dashboard documentation,
+  roadmap, testing guide, README and the formal schema. New architecture tests
+  extend existing suites; Phase 6 tests deliberately retain schema 2 fixtures.
+
+Verification actually executed with MSVC 19.44, CMake, Eigen and project CPython 3.14.2:
+
+| Check | Result |
+| --- | --- |
+| Isolated Debug configure/build | Passed in build/phase61, using the existing preset/toolchain and cached dependency sources |
+| Debug CTest | 56/56 passed, including all 54 previous C++ checks and two new configuration/wind tests |
+| Full Python regressions | 157/157 passed against the isolated backend, including all 133 earlier checks and initial 24 Phase 6.1 cases |
+| Final focused architecture suite | 28/28 passed after adding multiple-instrument binding and calm/missing-heading cases; covers the final binding correction |
+| Native Windows GUI/backend acceptance | Passed with three accepted revisions, real samples, five sections, specification unit toggles, immutable output/draft separation, heading/wind inputs, sensor edits, save/apply/cancel/restore and 960×640 resizing |
+| Visual inspection | Native Qt captures inspected for specifications, engine, conditions, environment and read-only outputs; offscreen captures had unreadable font glyphs and were replaced by native captures |
+| Python syntax / dependency consistency | compileall passed; pip check: no broken requirements |
+| Editor / whitespace | Problems API reported no errors; git diff --check passed |
+
+The task API returned its existing No invocation context failure; underlying saved
+CMake commands were run directly. Initial sandbox checks could not access the base
+Python interpreter or Windows SDK metadata and were rerun with approved access.
+The standard Debug build compiled but linking failed with LNK1168 because an older
+backend process still holds the normal executable. That pre-existing process was
+left running; complete configure/build/CTest and Python/GUI integration verification
+used the isolated output instead. To use the new code through the normal launcher,
+stop the old backend and rebuild the standard preset, or pass the isolated backend
+explicitly to the existing launcher. No source compile errors remain. A visual
+acceptance run exposed a test-harness timing race: Stop could be clicked while
+statistics polling temporarily disabled it. The harness now waits for enablement;
+native acceptance and the full Python suite then passed.
+
+Known limitations:
+
+- Specifications are editable generic educational assumptions, not certified real
+  aircraft performance data. Rated horsepower/weight do not drive airspeed.
+- Airspeed, IAS, TAS and groundspeed remain independent backend synthetic fixtures;
+  indicated altitude is the static synthetic altitude reading without atmosphere
+  or pressure-setting correction. Remaining fuel is a measured fraction; capacity
+  and nominal consumption do not add a fuel-burn model.
+- Relative wind uses static configured true heading and steady configured wind,
+  not measured attitude/track or time-varying weather. The separate fixed gust
+  indication is excluded from that projection. No scenario/runtime target engine,
+  atmospheric solver, full flight instrument suite or SQLite recording was added.
+- This phase was compiled/tested in Debug only. Release compilation, race detection,
+  long-duration load, hardware and other platforms/toolchains were not verified.
+- The normal executable remains the older running build until it can be replaced;
+  all new backend integration evidence refers to build/phase61.
+
+Next: review these uncommitted Phase 6.1 changes. Do not start Phase 7 without a
+separate authorized task. The historical Phase 6 record below is superseded where
+its independent editable-instrument/environment semantics conflict with this phase.
 
 ## Phase 6 implementation and verification (2026-12-28)
 

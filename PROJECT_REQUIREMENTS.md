@@ -30,6 +30,23 @@ Avoid unnecessary dependencies and duplicated implementations.
 
 ## 3. Aircraft Profile Management
 
+Phase 6.1 correction (2027-01-01, supersedes the Phase 6 input/output descriptions):
+profiles provide separate aircraft weight (mass), fuel capacity/nominal consumption,
+rated mechanical horsepower per engine and engine RPM range, supported channels
+and units. Adjustable test altitude, RPM, nullable true heading and altimeter setting
+are separate from specifications and environmental wind/OAT/raw pressure settings.
+Normal instrumentation exposes read-only backend airspeed, groundspeed, remaining
+fuel fraction, indicated altitude and relative wind, with explicit configured-input,
+recorded-measurement or derived-output metadata and read-only access. Heading must
+be supplied before relative wind is available. Both heading and wind FROM-direction
+use clockwise true-north degrees; independent wind-component controls are forbidden.
+Aircraft Management uses the five requested specifications, engine, flight conditions,
+environment and read-only output sections. Schema 3, migration, bounds, canonical
+units and processing interfaces are normative in [PROFILE_MANAGEMENT.md](docs/PROFILE_MANAGEMENT.md).
+Power/weight/fuel specifications do not imply a performance/fuel-burn model, and
+static indicated altitude does not yet implement atmospheric/setting corrections.
+Other physical processing/scenario behavior remains in its original later phase.
+
 Phase 6 implementation (2026-12-28): aircraft JSON CRUD/import/export/duplication,
 educational category presets, active backend profile application, per-profile
 sensor/environment defaults and manually prescribed independent air-data channels
